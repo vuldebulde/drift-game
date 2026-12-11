@@ -5,6 +5,8 @@ import { createAutoQuality, QUALITY_LEVELS } from './render/quality.js';
 import { createEnvironment } from './render/environment.js';
 import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
+import { CAR_CONCEPT } from './cars/car-concept.js';
+import { loadCarModel } from './cars/load-car-model.js';
 
 const app = document.getElementById('app');
 const hud = document.getElementById('hud');
@@ -30,10 +32,20 @@ function setTime(key) {
 }
 setTime('sunset');
 
+// Bilen holder stille ved start-pladsen (kørsel kommer i Opgave 4-6).
+const { spawn } = DRIFT_PAD;
+loadCarModel(CAR_CONCEPT, gfx).then(car => {
+  car.root.position.set(spawn.x, 0, spawn.z);
+  car.root.rotation.y = spawn.yaw;
+  gfx.scene.add(car.root);
+  window.__game.car = car;
+  quality.reset(performance.now());
+});
+
 // MIDLERTIDIGT indtil Opgave 6 (bil-kamera): frit kamera og tidspunkt på tasterne 1-4, våd asfalt på 5.
 const controls = new OrbitControls(gfx.camera, gfx.renderer.domElement);
-gfx.camera.position.set(-24, 6, -44);
-controls.target.set(0, 1, -12);
+gfx.camera.position.set(-5, 1.7, -15.5);
+controls.target.set(0, 0.7, -22);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.48;
 controls.update();

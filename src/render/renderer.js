@@ -7,6 +7,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY_LEVELS } from './quality.js';
+import { clampBloomInput } from './bloom-clamp.js';
 
 /** Wrapper en pass' setSize, så den kører i en brøkdel af opløsningen. */
 function scaleSetSize(pass, getScale) {
@@ -51,6 +52,7 @@ export function createRenderer(parent) {
   let bloomScale = 0.5;
   const bloom = new UnrealBloomPass(new THREE.Vector2(w(), h()), 0.3, 0.5, 1.5);
   scaleSetSize(bloom, () => bloomScale);
+  clampBloomInput(bloom, 40);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

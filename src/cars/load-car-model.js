@@ -1,0 +1,191 @@
+// Indlæser en bilmodel (glTF med Draco-geometri og KTX2-teksturer) og gør den klar til spillet:
+// hjulene bliver selvstændige (styring + rotation), glas og logo rettes, lakvarianter kan skiftes.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+
+const BASE = import.meta.env?.BASE_URL ?? '/';
+const UP = new THREE.Vector3(0, 1, 0);
+const STRIPPED_COLOR = 0x161616;   // mørk gummi/plast, når en farvetekstur fjernes
+
+/**
+ * Flytter de fire hjulgrupper ud af karosseriet og op under `root`, hver i sin egen
+ * styre-node (drejer om lodret akse) med en rotations-node indeni (drejer om akslen).
+ * Dele hvis navn slutter på `nonRotatingSuffix` (bremsekaliberen) styrer med, men roterer ikke.
+ * Returnerer { fl, fr, rl, rr }: { steer, spin, steerOnly }.
+ */
+export function findWheels(root, model) {
+  root.updateMatrixWorld(true);
+  const wheels = {};
+  for (const [key, name] of Object.entries(model.wheelNodes)) {
+    const group = root.getObjectByName(name);
+    if (!group) throw new Error(`Hjulet "${name}" findes ikke i bilmodellen`);
+
+    const steer = new THREE.Object3D();
+    steer.name = `${name}:steer`;
+    steer.position.copy(root.worldToLocal(group.getWorldPosition(new THREE.Vector3())));
+    const spin = new THREE.Object3D();
+    spin.name = `${name}:spin`;
+    steer.add(spin);
+    root.add(steer);
+
+    const steerOnly = group.children.filter(c => c.name.endsWith(model.nonRotatingSuffix));
+    spin.attach(group);                                 // attach bevarer placeringen i verden
+    for (const part of steerOnly) steer.attach(part);
+
+    // Modellen kan være lavet med hjulene drejet (forhjulene står 30° i Car Concept).
+    // Ret dem ud, så akslen peger langs bilens x-akse – ellers står hjulet skævt ved ligeud-kørsel.
+    const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(group.quaternion);
+    let yaw = Math.atan2(-axle.z, axle.x);
+    if (yaw > Math.PI / 2) yaw -= Math.PI;              // akslen må gerne pege mod −x (højre side)
+    else if (yaw <= -Math.PI / 2) yaw += Math.PI;
+    const straighten = new THREE.Quaternion().setFromAxisAngle(UP, -yaw);
+    for (const o of [group, ...steerOnly]) {
+      o.position.applyQuaternion(straighten);           // drej om hjulets midte (= styre-nodens origo)
+      o.quaternion.premultiply(straighten);
+    }
+
+    wheels[key] = { steer, spin, steerOnly };
+  }
+  root.updateMatrixWorld(true);
+  return wheels;
+}
+
+/** Glas uden "transmission": transmission tegner hele scenen en ekstra gang pr. billede (55 → 15 ms i grafiktesten). */
+export function makeGlassMaterial() {
+  return new THREE.MeshPhysicalMaterial({
+    name: 'Glas (tonet)', color: 0x0e1216, metalness: 0, roughness: 0.02,
+    transparent: true, opacity: 0.32, envMapIntensity: 1.4,
+  });
+}
+
+/** Erstatter alle materialer med transmission > 0 med vores tonede glas. */
+export function fixMaterials(root) {
+  const glass = makeGlassMaterial();
+  const fix = m => (m && m.transmission > 0 ? glass : m);
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+  });
+}
+
+/** Skjuler noder ud fra deres glTF-navn (GLTFLoader erstatter fx mellemrum med _). */
+export function hideNodes(root, names = []) {
+  const wanted = new Set(names.flatMap(n => [n, THREE.PropertyBinding.sanitizeNodeName(n)]));
+  root.traverse(o => { if (wanted.has(o.name)) o.visible = false; });
+}
+
+/**
+ * Fjerner teksturer, hvis navn indeholder et af `names`, fra alle materialer – fx et logo, der
+ * ligger som selvlysende tekstur på fælge og paneler, eller skrift på dæksiden. Meshet bliver stående.
+ */
+export function stripTextures(root, names = []) {
+  const matches = tex => tex?.isTexture && names.some(n => tex.name.includes(n));
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [o.material].flat()) {
+      if (!m) continue;
+      for (const key of Object.keys(m)) {
+        if (!matches(m[key])) continue;
+        m[key] = null;
+        if (key === 'emissiveMap') m.emissive.setRGB(0, 0, 0);   // ellers lyser hele fladen hvidt
+        if (key === 'map') m.color.setHex(STRIPPED_COLOR);       // ellers bliver fladen hvid (farvefaktor 1)
+        m.needsUpdate = true;
+      }
+    }
+  });
+}
+
+let loader = null;
+function getLoader(renderer) {
+  if (loader) return loader;
+  const draco = new DRACOLoader().setDecoderPath(`${BASE}libs/draco/`);
+  const ktx2 = new KTX2Loader().setTranscoderPath(`${BASE}libs/basis/`).detectSupport(renderer);
+  loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2);
+  return loader;
+}
+
+/** Læser lakvarianterne (KHR_materials_variants) og forbereder alle materialer, så skift er øjeblikkeligt. */
+async function prepareVariants(gltf, root, model) {
+  const ext = gltf.userData.gltfExtensions?.KHR_materials_variants;
+  const names = ext ? ext.variants.map(v => v.name) : [];
+  const entries = [];
+  root.traverse(o => {
+    const v = o.isMesh && o.userData.gltfExtensions?.KHR_materials_variants;
+    if (v) entries.push({ mesh: o, original: o.material, mappings: v.mappings });
+  });
+  const indices = [...new Set(entries.flatMap(e => e.mappings.map(mp => mp.material)))];
+  const materials = new Map(await Promise.all(
+    indices.map(async i => [i, await gltf.parser.getDependency('material', i)]),
+  ));
+
+  return {
+    names,
+    set(name) {
+      const vi = names.indexOf(name);
+      if (vi < 0) throw new Error(`Ukendt lak: ${name}`);
+      for (const e of entries) {
+        const mapping = e.mappings.find(mp => mp.variants.includes(vi));
+        e.mesh.material = mapping ? materials.get(mapping.material) : e.original;
+        gltf.parser.assignFinalMaterial(e.mesh);
+      }
+      stripTextures(root, model.hideTextures);
+      fixMaterials(root);
+    },
+  };
+}
+
+/**
+ * Indlæser bilen. `root` har origo i tyngdepunktet ved jorden (x = midten, z = tyngdepunktet),
+ * og fronten peger mod +z. `body` er karosseriet, som kan rulle/nikke uafhængigt af hjulene.
+ */
+export async function loadCarModel(def, ctx) {
+  const { model, physics } = def;
+  const gltf = await getLoader(ctx.renderer).loadAsync(model.url);
+  const scene = gltf.scene;
+  scene.scale.setScalar(model.scale);
+  scene.rotation.y += model.yawOffset;
+
+  hideNodes(scene, model.hideNodes);
+  stripTextures(scene, model.hideTextures);
+  fixMaterials(scene);
+
+  const root = new THREE.Group();
+  root.name = def.id;
+  const body = new THREE.Group();
+  body.name = 'body';
+  body.add(scene);
+  root.add(body);
+  const wheels = findWheels(root, model);
+
+  // Flyt alt, så origo ligger i tyngdepunktet (ved jorden).
+  const p = name => wheels[name].steer.position;
+  const front = (p('fl').z + p('fr').z) / 2, rear = (p('rl').z + p('rr').z) / 2;
+  const centerX = (p('fl').x + p('fr').x + p('rl').x + p('rr').x) / 4;
+  const cgZ = front - physics.frontAxleToCg * (front - rear) / physics.wheelbase;
+  for (const child of root.children) { child.position.x -= centerX; child.position.z -= cgZ; }
+
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  const measured = {
+    length: size.z,
+    wheelbase: front - rear,
+    trackFront: Math.abs(p('fl').x - p('fr').x),
+    trackRear: Math.abs(p('rl').x - p('rr').x),
+    wheelRadius: (p('fl').y + p('fr').y + p('rl').y + p('rr').y) / 4,
+  };
+  for (const key of ['wheelbase', 'trackFront', 'trackRear', 'wheelRadius']) {
+    if (Math.abs(measured[key] - physics[key]) > 0.03 * physics[key]) {
+      console.warn(`${def.id}: modellens ${key} er ${measured[key].toFixed(3)} m, fysikken siger ${physics[key]} m`);
+    }
+  }
+
+  const variants = await prepareVariants(gltf, root, model);
+  return {
+    root, body, wheels, measured,
+    paintVariants: variants.names,
+    setPaint: variants.set,
+  };
+}

@@ -1,0 +1,141 @@
+// Lysmiljøer (tidspunkter): himmel-HDRI, sol med skygger, dis, glød og lygtepæle.
+// Overført fra grafiktesten (spike-showroom/scene.js), hvor værdierne blev afstemt.
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { analyseHDR } from './hdr-analysis.js';
+
+const HDRI = `${import.meta.env.BASE_URL}assets/hdri/`;
+
+// sky: skruer kun ned for himmel/omgivelser/dis – lygtepælene beholder deres styrke.
+// bloomThreshold: solnedgangshimlen er lys over et stort område (≈8 % over 1,5), så med den
+// almindelige tærskel lægger gløden et slør over hele billedet, når man kører mod solen.
+// 20 lader kun lampehoveder (≈34) og blanke solrefleksioner gløde.
+export const TIMES = {
+  day:    { name: 'Dag',        file: 'kloofendal_48d_partly_cloudy_puresky_4k.hdr', exposure: 0.75, sun: 3.2,  sunColor: 0xfff4e6, sky: 1,
+            bloom: 0,    lamps: 0,    fog: [80, 700], minSunDeg: 20, envIntensity: 1.0 },
+  sunset: { name: 'Solnedgang', file: 'belfast_sunset_puresky_4k.hdr',              exposure: 0.55, sun: 2.6,  sunColor: 0xffc58a, sky: 1, fogTint: 0.45,
+            bloom: 0.12, bloomThreshold: 20, lamps: 1400, fog: [80, 650], minSunDeg: 9, envIntensity: 1.0 },
+  night:  { name: 'Nat',        file: 'qwantani_night_puresky_2k.hdr',               exposure: 1.0,  sun: 0.12, sunColor: 0xa9c4ff, sky: 0.05,
+            bloom: 0.35, lamps: 2600, fog: [60, 420], minSunDeg: 35, envIntensity: 1.0 },
+  studio: { name: 'Studie',     studio: true,                                        exposure: 1.0,  sun: 1.8,  sunColor: 0xffffff, sky: 1,
+            bloom: 0.05, lamps: 0,    fog: [40, 170], minSunDeg: 30, envIntensity: 0.8 },
+};
+
+const DEFAULT_BLOOM_THRESHOLD = 1.5;   // samme som i renderer.js
+const SHADOW_HALF = 25;         // skyggekameraet dækker ±25 m omkring bilen
+const SHADOW_MAP = 2048;
+const SUN_DISTANCE = 90;
+
+/**
+ * ctx: { renderer, scene, bloom, track } – track er gruppen fra buildTrack (lamper og våd asfalt).
+ */
+export function createEnvironment(ctx) {
+  const { renderer, scene, bloom, track } = ctx;
+
+  const sun = new THREE.DirectionalLight(0xffffff, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  Object.assign(sun.shadow.camera, {
+    left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 200,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+
+  const fog = new THREE.Fog(0x000000, 80, 700);   // genbruges, så materialerne ikke skal oversættes igen
+  scene.fog = fog;
+
+  const hdrLoader = new HDRLoader().setDataType(THREE.FloatType);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const cache = {};
+  let current = null;
+  let wet = false;
+  let request = 0;
+  const sunDir = new THREE.Vector3(0.3, 1, 0.4).normalize();
+  const center = new THREE.Vector3();
+
+  async function load(key) {
+    if (cache[key]) return cache[key];
+    const cfg = TIMES[key];
+    let result;
+    if (cfg.studio) {
+      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      const bg = new THREE.Color(0x15171a);
+      result = { env, background: bg, horizon: bg, sunDir: new THREE.Vector3(0.3, 1, 0.4).normalize() };
+    } else {
+      const tex = await hdrLoader.loadAsync(HDRI + cfg.file);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      const a = analyseHDR(tex.image);
+      result = {
+        env: tex, background: tex,
+        horizon: new THREE.Color(a.horizon.r, a.horizon.g, a.horizon.b),
+        sunDir: new THREE.Vector3(a.sunDir.x, a.sunDir.y, a.sunDir.z),
+      };
+    }
+    return (cache[key] = result);
+  }
+
+  // Solen og skyggekameraet står i samme retning, men centreret på bilen.
+  // Centret rundes af til hele skygge-pixels set fra solen, så skyggekanterne ikke "kravler", når bilen kører.
+  const texel = (SHADOW_HALF * 2) / SHADOW_MAP;
+  const lx = new THREE.Vector3(), ly = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  function placeSun() {
+    lx.crossVectors(up, sunDir);
+    if (lx.lengthSq() < 1e-8) lx.set(1, 0, 0);   // solen lige over os
+    lx.normalize();
+    ly.crossVectors(sunDir, lx);
+    const u = Math.round(center.dot(lx) / texel) * texel;
+    const v = Math.round(center.dot(ly) / texel) * texel;
+    const w = center.dot(sunDir);
+    sun.target.position.copy(lx).multiplyScalar(u).addScaledVector(ly, v).addScaledVector(sunDir, w);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, SUN_DISTANCE);
+  }
+
+  function applyWet() {
+    track?.userData.setWet?.(wet);
+  }
+
+  async function set(key) {
+    const cfg = TIMES[key];
+    if (!cfg) throw new Error(`Ukendt tidspunkt: ${key}`);
+    const mine = ++request;
+    const e = await load(key);
+    if (mine !== request) return;          // et nyere skift er kommet imellem – det vinder
+    current = key;
+
+    scene.environment = e.env;
+    scene.environmentIntensity = cfg.envIntensity * cfg.sky;
+    scene.background = e.background;
+    scene.backgroundIntensity = cfg.sky;
+    scene.backgroundBlurriness = 0;
+    fog.color.copy(e.horizon).multiplyScalar(cfg.sky * (cfg.fogTint ?? 1));
+    [fog.near, fog.far] = cfg.fog;
+
+    sunDir.copy(e.sunDir);
+    const minY = Math.sin(THREE.MathUtils.degToRad(cfg.minSunDeg));
+    if (sunDir.y < minY) { sunDir.y = minY; sunDir.normalize(); }
+    sun.intensity = cfg.sun;
+    sun.color.set(cfg.sunColor);
+    placeSun();
+
+    renderer.toneMappingExposure = cfg.exposure;
+    if (bloom) {
+      bloom.strength = cfg.bloom;
+      bloom.threshold = cfg.bloomThreshold ?? DEFAULT_BLOOM_THRESHOLD;
+      bloom.enabled = cfg.bloom > 0;
+    }
+    track?.userData.setLamps?.(cfg.lamps);
+    applyWet();
+  }
+
+  return {
+    set,
+    setWet(value) { wet = !!value; applyWet(); },
+    followTarget(x, z) { center.set(x, 0, z); placeSun(); },
+    get current() { return current; },
+    get wet() { return wet; },
+    sun,
+  };
+}

@@ -50,7 +50,7 @@ export const CAR_CONCEPT = {
       ratios: [3.4, 2.36, 1.78, 1.36, 1.06, 0.86], reverse: 3.2, finalDrive: 3.9,
       efficiency: 0.9, shiftTime: 0.18, autoUpRpmFrac: 0.92, autoDownRpmFrac: 0.45,
     },
-    clutch: { maxTorque: 520, stiffness: 40 },
+    clutch: { maxTorque: 520 },     // koblingen er implicit (låst moment pr. trin) – se drivetrain.js
     diff: { type: 'locked' },
     brakes: { maxTorque: 3000, frontBias: 0.65, handbrakeTorque: 2600 },
     aero: { cdA: 0.7, rollingResistance: 0.015 },

@@ -61,7 +61,7 @@ drift-game/
 
 ---
 
-### Opgave 1: Projekt, renderer og kvalitet
+### Task 1: Projekt, renderer og kvalitet
 
 **Files:**
 - Create: `drift-game/package.json`, `index.html`, `vite.config.js`, `scripts/copy-libs.mjs`, `src/main.js`, `src/render/renderer.js`, `src/render/quality.js`, `src/ui/ui.css`
@@ -90,7 +90,7 @@ drift-game/
 
 ---
 
-### Opgave 2: Lysmiljø og drift-plads
+### Task 2: Lysmiljø og drift-plads
 
 **Files:**
 - Create: `src/render/hdr-analysis.js`, `src/render/environment.js`, `src/tracks/drift-pad.js`, `src/tracks/build-track.js`, `public/assets/CREDITS.md`
@@ -116,7 +116,7 @@ drift-game/
 
 ---
 
-### Opgave 3: Bilen (data og model)
+### Task 3: Bilen (data og model)
 
 **Files:**
 - Create: `src/cars/car-concept.js`, `src/cars/load-car-model.js`
@@ -141,7 +141,7 @@ drift-game/
 
 ---
 
-### Opgave 4: Fysik-kernen (dæk, drivlinje, bil, fast tidsskridt)
+### Task 4: Fysik-kernen (dæk, drivlinje, bil, fast tidsskridt)
 
 **Files:**
 - Create: `src/physics/fixed-step.js`, `tire.js`, `drivetrain.js`, `vehicle.js`
@@ -199,7 +199,7 @@ drift-game/
 
 ---
 
-### Opgave 5: Drift-hjælp
+### Task 5: Drift-hjælp
 
 **Files:**
 - Create: `src/physics/assist.js`
@@ -232,7 +232,7 @@ Regler: `steerAngle = clamp(rawSteer·maxSteer + counterSteer·β, ±maxSteer)`,
 
 ---
 
-### Opgave 6: Input, kamera og første prøvetur
+### Task 6: Input, kamera og første prøvetur
 
 **Files:**
 - Create: `src/input/input.js`, `src/game/camera-rig.js`, `src/cars/car-view.js`
@@ -258,7 +258,7 @@ Regler: `steerAngle = clamp(rawSteer·maxSteer + counterSteer·β, ±maxSteer)`,
 
 ---
 
-### Opgave 7: Sammenstød
+### Task 7: Sammenstød
 
 **Files:**
 - Create: `src/physics/collision.js`
@@ -281,7 +281,7 @@ Regler: `steerAngle = clamp(rawSteer·maxSteer + counterSteer·β, ±maxSteer)`,
 
 ---
 
-### Opgave 8: Point, combo og penge
+### Task 8: Point, combo og penge
 
 **Files:**
 - Create: `src/game/scoring.js`
@@ -308,7 +308,7 @@ Regler (fra spec §6.3): Bilen drifter, når `speedKmh > 20` og `10° ≤ |drift
 
 ---
 
-### Opgave 9: Gemte data
+### Task 9: Gemte data
 
 **Files:**
 - Create: `src/game/save.js`
@@ -325,7 +325,7 @@ Regler (fra spec §6.3): Bilen drifter, når `speedKmh > 20` og `10° ≤ |drift
 
 ---
 
-### Opgave 10: HUD og pausemenu
+### Task 10: HUD og pausemenu
 
 **Files:**
 - Create: `src/ui/hud.js`, `src/ui/pause-menu.js`; Modify: `src/ui/ui.css`, `src/main.js`
@@ -345,7 +345,7 @@ Layout som i spec §5.4: combo-tal, multiplier og combo-bjælke øverst i midten
 
 ---
 
-### Opgave 11: Røg og dækspor
+### Task 11: Røg og dækspor
 
 **Files:**
 - Create: `src/fx/skidmarks.js`, `src/fx/smoke.js`; Modify: `src/main.js`
@@ -362,7 +362,7 @@ Layout som i spec §5.4: combo-tal, multiplier og combo-bjælke øverst i midten
 
 ---
 
-### Opgave 12: Lyd
+### Task 12: Lyd
 
 **Files:**
 - Create: `src/audio/audio.js`; Modify: `src/main.js`
@@ -382,7 +382,7 @@ Lydene laves i koden (spec §8: byggerens valg): motoren er 2 savtakkede oscilla
 
 ---
 
-### Opgave 13: Slut-tjek mod succeskriterierne
+### Task 13: Slut-tjek mod succeskriterierne
 
 **Files:** ingen nye. Kun justeringer af tal i `car-concept.js` og `assist.js`, hvis prøvekørslen kræver det.
 

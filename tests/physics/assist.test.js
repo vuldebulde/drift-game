@@ -1,0 +1,153 @@
+import { describe, it, expect } from 'vitest';
+import { ASSIST_LEVELS, computeAssist } from '../../src/physics/assist.js';
+import { createVehicle } from '../../src/physics/vehicle.js';
+import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+
+const P = CAR_CONCEPT.physics;
+const MAX = P.steering.maxAngleDeg * Math.PI / 180;
+const RAD = Math.PI / 180;
+const DT = 1 / 120;
+// Bilen kører mod +z (yaw 0); venstre er +x. Hastigheden lægges ud fra glidevinklen β.
+const car = ({ speed = 15, driftAngle = 0, yawRate = 0 } = {}) => ({
+  yaw: 0, yawRate, speed, driftAngle,
+  vx: speed * Math.sin(driftAngle * RAD), vz: speed * Math.cos(driftAngle * RAD),
+});
+
+describe('ASSIST_LEVELS', () => {
+  it('has the four levels from the spec', () => {
+    expect(Object.keys(ASSIST_LEVELS)).toEqual(['high', 'medium', 'low', 'off']);
+    expect(ASSIST_LEVELS.high).toMatchObject({ counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25 });
+    expect(ASSIST_LEVELS.medium).toMatchObject({ counterSteer: 0.6, yawDamping: 800, spinGuardDeg: 70, initiation: 0.15 });
+    expect(ASSIST_LEVELS.low).toMatchObject({ counterSteer: 0.3, yawDamping: 300, spinGuardDeg: 85, initiation: 0 });
+    expect(ASSIST_LEVELS.off).toMatchObject({ counterSteer: 0, yawDamping: 0, initiation: 0 });
+  });
+});
+
+describe('computeAssist', () => {
+  it('off: passes the steering straight through and does nothing else', () => {
+    const r = computeAssist(car({ driftAngle: 30, yawRate: -1 }), 0.5, 1, 1, 'off', MAX, 0, DT, P);
+    expect(r.steerAngle).toBeCloseTo(0.5 * MAX, 12);
+    expect(r.yawAssistTorque).toBe(0);
+    expect(r.rearGripFactor).toBe(1);
+  });
+
+  it('high: counter-steers into the slide (same sign as β, ≈ 0.9·β)', () => {
+    for (const beta of [20, -20]) {
+      const r = computeAssist(car({ driftAngle: beta }), 0, 0, 0, 'high', MAX, 0, DT, P);
+      expect(Math.sign(r.steerAngle)).toBe(Math.sign(beta));
+      expect(r.steerAngle).toBeCloseTo(0.9 * beta * RAD, 9);
+    }
+  });
+
+  it('keeps the steering within the lock', () => {
+    const r = computeAssist(car({ driftAngle: 50 }), 1, 0, 0, 'high', MAX, 0, DT, P);
+    expect(r.steerAngle).toBeCloseTo(MAX, 12);
+  });
+
+  it('ignores the slide angle below 3 m/s', () => {
+    const r = computeAssist(car({ speed: 2, driftAngle: 40 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    expect(r.steerAngle).toBe(0);
+  });
+
+  it('leaves grip driving alone: no counter-steer while the rear axle is not sliding', () => {
+    // Langsomt sving med greb: baghjulene kører i deres egen retning, men β ved tyngdepunktet er ~8°.
+    const v = 8, r = 0.8, b = P.wheelbase - P.frontAxleToCg;
+    const beta = Math.atan2(r * b, v) / RAD;
+    const s = { yaw: 0, yawRate: r, speed: v, driftAngle: beta, vx: r * b, vz: v };
+    const res = computeAssist(s, 0.3, 0.3, 0, 'high', MAX, 0, DT, P);
+    expect(beta).toBeGreaterThan(7);
+    expect(res.steerAngle).toBeCloseTo(0.3 * MAX, 12);
+  });
+
+  it('counter-steers towards where the front axle is going, not the centre of gravity', () => {
+    const s = car({ driftAngle: -30, yawRate: 1 });
+    const front = Math.atan2(s.vx + s.yawRate * P.frontAxleToCg, s.vz);
+    const res = computeAssist(s, 0, 1, 0, 'high', MAX, 0, DT, P);
+    expect(front / RAD).toBeGreaterThan(-27);              // forakslen glider mindre end tyngdepunktet
+    expect(res.steerAngle).toBeCloseTo(0.9 * front, 9);
+  });
+
+  it('spin guard builds up before spinGuardDeg instead of jumping', () => {
+    const tq = beta => computeAssist(car({ driftAngle: beta, yawRate: -1 }), 0, 0, 0, 'high', MAX, 0, DT, P).yawAssistTorque;
+    expect(tq(45) / tq(30)).toBeGreaterThan(1.5);
+    expect(tq(45) / tq(30)).toBeLessThan(3);
+    expect(tq(54.9) / tq(55.1)).toBeGreaterThan(0.95);
+  });
+
+  it('damps yaw only when the rotation makes the slide bigger', () => {
+    // β > 0 grows when the car yaws right (yawRate < 0)
+    const growing = computeAssist(car({ driftAngle: 20, yawRate: -1 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    const shrinking = computeAssist(car({ driftAngle: 20, yawRate: 1 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    const small = computeAssist(car({ driftAngle: 5, yawRate: -1 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    expect(growing.yawAssistTorque).toBeCloseTo(1400, 9);
+    expect(shrinking.yawAssistTorque).toBe(0);
+    expect(small.yawAssistTorque).toBe(0);
+  });
+
+  it('spin guard: past 55° on high the damping is at least 3× stronger', () => {
+    const at30 = computeAssist(car({ driftAngle: 30, yawRate: -1 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    const at60 = computeAssist(car({ driftAngle: 60, yawRate: -1 }), 0, 0, 0, 'high', MAX, 0, DT, P);
+    expect(Math.abs(at60.yawAssistTorque)).toBeGreaterThanOrEqual(3 * Math.abs(at30.yawAssistTorque));
+  });
+
+  it('initiation: a handbrake pull loosens the rear for 0.4 s, once per pull', () => {
+    let r = computeAssist(car(), 0, 0, 1, 'high', MAX, 0, DT, P);
+    expect(r.rearGripFactor).toBeCloseTo(0.75, 12);
+    let timer = r.initiationTimer;
+    for (let t = DT; t < 0.6; t += DT) { r = computeAssist(car(), 0, 0, 1, 'high', MAX, timer, DT, P); timer = r.initiationTimer; }
+    expect(r.rearGripFactor).toBe(1);                       // still held: no second kick
+    r = computeAssist(car(), 0, 0, 0, 'high', MAX, timer, DT, P);
+    r = computeAssist(car(), 0, 0, 1, 'high', MAX, r.initiationTimer, DT, P);
+    expect(r.rearGripFactor).toBeCloseTo(0.75, 12);         // released and pulled again
+  });
+
+  it('initiation: throttle with big steering above 30 km/h also kicks the rear', () => {
+    const fast = computeAssist(car({ speed: 10 }), 0.8, 1, 0, 'medium', MAX, 0, DT, P);
+    const slow = computeAssist(car({ speed: 5 }), 0.8, 1, 0, 'medium', MAX, 0, DT, P);
+    expect(fast.rearGripFactor).toBeCloseTo(0.85, 12);
+    expect(slow.rearGripFactor).toBe(1);
+  });
+});
+
+describe('assist with the car', () => {
+  const controls = (o = {}) => ({
+    throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
+    autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
+  });
+
+  function handbrakeDrift(level) {
+    const v = createVehicle(P, { x: 0, z: 0, yaw: 0 });
+    v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
+    let timer = 0, max = 0;
+    const samples = [];
+    for (let i = 0; i < Math.round(4.4 / DT); i++) {
+      const t = i * DT;
+      const entry = t < 0.4;                                  // 0,4 s håndbremse med styring, så slippes alt
+      const raw = entry ? 0.6 : 0, throttle = 1, handbrake = entry ? 1 : 0;
+      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, P);
+      timer = a.initiationTimer;
+      v.step(DT, controls({
+        steerAngle: a.steerAngle, throttle, handbrake,
+        yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
+      }), () => 0);
+      max = Math.max(max, Math.abs(v.state.driftAngle));
+      if (t > 1.4) samples.push(Math.abs(v.state.driftAngle));
+    }
+    return { max, samples, last: Math.abs(v.state.driftAngle) };
+  }
+
+  it('high: holds a handbrake drift for 3 s at full throttle with no steering input', () => {
+    const { max, samples } = handbrakeDrift('high');
+    expect(max).toBeLessThan(120);
+    for (const d of samples) {
+      expect(d).toBeGreaterThanOrEqual(15);
+      expect(d).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('off: the same input spins or straightens instead of holding', () => {
+    const { max, samples } = handbrakeDrift('off');
+    const held = samples.every(d => d >= 15 && d <= 60);
+    expect(max > 90 || !held).toBe(true);
+  });
+});

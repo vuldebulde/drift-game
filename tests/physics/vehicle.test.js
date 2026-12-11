@@ -109,6 +109,28 @@ describe('vehicle', () => {
     expect(drift).toBeGreaterThan(20);
   });
 
+  it('rearGripFactor loosens only the rear tyres', () => {
+    const corner = grip => {
+      const v = createVehicle(P, ORIGIN);
+      v.reset(ORIGIN, kmh(60));
+      return maxAbsDrift(v, 1.5, controls({ steerAngle: 0.1, throttle: 0.3, autoGear: true, rearGripFactor: grip }));
+    };
+    const normal = corner(1), loose = corner(0.6);
+    expect(normal).toBeLessThan(5);
+    expect(loose).toBeGreaterThan(normal + 10);
+  });
+
+  it('reset picks a gear the automatic gearbox keeps (no shift on the first step)', () => {
+    for (const k of [30, 50, 80, 120]) {
+      const v = createVehicle(P, ORIGIN);
+      v.reset(ORIGIN, kmh(k));
+      const gear = v.drivetrain.gear;
+      v.step(DT, controls({ throttle: 0.3, autoGear: true }), flat);
+      expect(v.drivetrain.gear, `${k} km/h`).toBe(gear);
+      expect(v.drivetrain.shiftTimer, `${k} km/h`).toBe(0);
+    }
+  });
+
   it('fuzz: 60 s of random input stays finite and below 120 m/s', () => {
     let seed = 1;
     const rnd = () => {                                   // mulberry32

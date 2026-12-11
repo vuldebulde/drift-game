@@ -74,9 +74,11 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
       w.slipAngle = w.slipRatio = w.steer = 0;
     }
     if (gear === null) {
+      // Samme grænse som automatgearets opskift (1.1 × nedskift-rpm), så den ikke skifter straks.
+      const keepRpm = 1.1 * p.gearbox.autoDownRpmFrac * p.engine.redlineRpm;
       gear = 1;
       for (let g = 1; g <= p.gearbox.ratios.length; g++) {
-        if ((speed / R) * drivetrain.ratio(g) * RPM >= 2500) gear = g;
+        if ((speed / R) * drivetrain.ratio(g) * RPM >= keepRpm) gear = g;
       }
     }
     drivetrain.gear = gear;
@@ -127,6 +129,7 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
 
     // ---- Dæk ----
     const steer = clamp(ctl.steerAngle ?? 0, -maxSteer, maxSteer);
+    const rearGrip = clamp(ctl.rearGripFactor ?? 1, 0, 1);
     let fLong = 0, fLat = 0, torque = 0;
     for (let i = 0; i < 4; i++) {
       const w = wheels[i];
@@ -146,6 +149,7 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
       tireIn.load = w.load;
       tireIn.isRear = i >= 2;
       tireForces(tireIn, tireOut);
+      if (i >= 2) { tireOut.fx *= rearGrip; tireOut.fy *= rearGrip; } // kraften er lineær i mu
       // Stabilitet: dækket må højst standse glidningen i ét trin – ellers "ryster" det ved lav fart.
       const maxFx = Math.abs(slipVel) * Iw / (R * R * h);
       const maxFy = Math.abs(uLat) * cornerMass[i] / h;

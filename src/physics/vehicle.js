@@ -6,6 +6,7 @@
 // Hjul-rækkefølge: 0 fl, 1 fr, 2 rl, 3 rr. Baghjulene har låst differentiale (samme ω).
 import { tireForces } from './tire.js';
 import { createDrivetrain } from './drivetrain.js';
+import { resolveCollisions } from './collision.js';
 
 const G = 9.81;
 const AIR_DENSITY = 1.2;
@@ -49,6 +50,8 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
 
   // Intern tilstand (genbruges – ingen nye objekter i step, så skraldespanden ikke giver hak).
   let heaveVel = 0, pitchRate = 0, rollRate = 0;
+  const result = { impactSpeed: 0 };
+  const hitOut = { impactSpeed: 0 };
   const prevComp = new Float64Array(4);
   const fx = new Float64Array(4);
   const tireIn = { slipAngle: 0, slipRatio: 0, load: 0, tire: p.tire, isRear: false };
@@ -223,10 +226,18 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     state.roll += rollRate * h;
   }
 
-  function step(dt, controls, ground = () => 0) {
-    if (!(dt > 0)) return;
+  /** Ét fysiktrin. Med `track` køres sammenstød i hvert delskridt (ingen tunnelering). */
+  function step(dt, controls, ground = () => 0, track = null) {
+    result.impactSpeed = 0;
+    if (!(dt > 0)) return result;
     const h = dt / SUBSTEPS;
-    for (let n = 0; n < SUBSTEPS; n++) substep(h, controls, ground, n === 0);
+    for (let n = 0; n < SUBSTEPS; n++) {
+      substep(h, controls, ground, n === 0);
+      if (track) {
+        resolveCollisions(state, p.collision, track, p, hitOut);
+        if (hitOut.impactSpeed > result.impactSpeed) result.impactSpeed = hitOut.impactSpeed;
+      }
+    }
 
     const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
     const vLong = state.vx * sinY + state.vz * cosY;
@@ -235,6 +246,7 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     state.driftAngle = state.speed > 1 ? Math.atan2(vLat, vLong) * DEG : 0;
     state.rpm = drivetrain.rpm;
     state.gear = drivetrain.gear;
+    return result;
   }
 
   reset(spawn, 0, 1);

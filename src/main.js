@@ -110,7 +110,7 @@ gfx.renderer.setAnimationLoop(() => {
       ctl.shiftUp = first && c.shiftUp;           // kant-udløst: kun i billedets første fysiktrin
       ctl.shiftDown = first && c.shiftDown;
       first = false;
-      vehicle.step(dt, ctl, flat);
+      vehicle.step(dt, ctl, flat, DRIFT_PAD);
       copyPose(s, curr);
     });
 

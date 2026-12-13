@@ -12,6 +12,8 @@ import { createFixedStepper } from './physics/fixed-step.js';
 import { computeAssist } from './physics/assist.js';
 import { createInput, speedSteerFactor } from './input/input.js';
 import { createCameraRig } from './game/camera-rig.js';
+import { createScorer } from './game/scoring.js';
+import { loadSave, saveGame } from './game/save.js';
 
 const app = document.getElementById('app');
 const hud = document.getElementById('hud');
@@ -31,24 +33,28 @@ hud.append(fpsEl);
 gfx.applyQuality(quality.level);
 quality.reset(performance.now());
 
+// Gemte penge og indstillinger (ødelagte data giver bare standarder).
+const save = loadSave();
+const persist = () => saveGame(save);
+
 // Indlæsning giver et hak – det må ikke få auto-kvaliteten til at skrue ned.
 function setTime(key) {
   return environment.set(key).then(() => quality.reset(performance.now()));
 }
-setTime('sunset');
+setTime(save.settings.time);
+environment.setWet(save.settings.wet);
 
 // MIDLERTIDIGT indtil pausemenuen (Opgave 10): tidspunkt på tasterne 1-4, våd asfalt på 5.
 const TIME_KEYS = { Digit1: 'day', Digit2: 'sunset', Digit3: 'night', Digit4: 'studio' };
 addEventListener('keydown', e => {
-  if (TIME_KEYS[e.code]) setTime(TIME_KEYS[e.code]);
-  if (e.code === 'Digit5') environment.setWet(!environment.wet);
+  if (TIME_KEYS[e.code]) { save.settings.time = TIME_KEYS[e.code]; setTime(save.settings.time); persist(); }
+  if (e.code === 'Digit5') { save.settings.wet = !save.settings.wet; environment.setWet(save.settings.wet); persist(); }
 });
 
 // ---- Bil og kørsel ----
 const { spawn } = DRIFT_PAD;
 const P = CAR_CONCEPT.physics;
 const MAX_STEER = P.steering.maxAngleDeg * Math.PI / 180;
-const ASSIST_LEVEL = 'high';            // MIDLERTIDIGT – vælges i pausemenuen (Opgave 10)
 const flat = () => 0;
 
 const vehicle = createVehicle(P, spawn);
@@ -62,6 +68,9 @@ const ctl = {
   autoGear: true, yawAssistTorque: 0, rearGripFactor: 1,
 };
 let assistTimer = 0;
+const scorer = createScorer({ pointsPerMoney: 10 });
+scorer.state.money = save.money;
+scorer.state.totalPoints = save.totalPoints;
 let carView = null;
 let car = null;
 
@@ -98,7 +107,7 @@ gfx.renderer.setAnimationLoop(() => {
       const s = vehicle.state;
       copyPose(s, prev);
       const assist = computeAssist(s, c.steer * speedSteerFactor(s.speed), c.throttle, c.handbrake,
-        ASSIST_LEVEL, MAX_STEER, assistTimer, dt, P);
+        save.settings.assist, MAX_STEER, assistTimer, dt, P);
       assistTimer = assist.initiationTimer;
       ctl.throttle = c.throttle;
       ctl.brake = c.brake;
@@ -110,8 +119,16 @@ gfx.renderer.setAnimationLoop(() => {
       ctl.shiftUp = first && c.shiftUp;           // kant-udløst: kun i billedets første fysiktrin
       ctl.shiftDown = first && c.shiftDown;
       first = false;
-      vehicle.step(dt, ctl, flat, DRIFT_PAD);
+      const { impactSpeed } = vehicle.step(dt, ctl, flat, DRIFT_PAD);
       copyPose(s, curr);
+      const events = scorer.update(dt, { speedKmh: s.speed * 3.6, driftAngleDeg: s.driftAngle, impactSpeed });
+      for (const ev of events) {
+        if (ev.type === 'bank') {
+          save.money = scorer.state.money;
+          save.totalPoints = scorer.state.totalPoints;
+          persist();
+        }
+      }
     });
 
     carView.sync(prev, curr, alpha, frameDt);
@@ -129,9 +146,11 @@ gfx.renderer.setAnimationLoop(() => {
     // MIDLERTIDIG køre-info indtil HUD'en (Opgave 10).
     const gear = s.gear === -1 ? 'R' : s.gear === 0 ? 'N' : s.gear;
     fpsEl.textContent = `${Math.round(q.fps)} fps · ${QUALITY_LEVELS[q.level].name}${quality.isAuto ? ' (auto)' : ''}`
-      + ` · ${Math.round(s.speed * 3.6)} km/t · gear ${gear} · ${Math.round(s.rpm)} rpm · ${Math.round(Math.abs(s.driftAngle))}°`;
+      + ` · ${Math.round(s.speed * 3.6)} km/t · gear ${gear} · ${Math.round(s.rpm)} rpm · ${Math.round(Math.abs(s.driftAngle))}°`
+      + ` · combo ${Math.round(scorer.state.comboPoints).toLocaleString('da-DK')} ×${scorer.state.multiplier}`
+      + ` · total ${scorer.state.totalPoints.toLocaleString('da-DK')} · penge ${scorer.state.money.toLocaleString('da-DK')}`;
   }
 });
 
 // Til test/udvikling
-window.__game = { gfx, quality, environment, track, vehicle, input, rig };
+window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save };

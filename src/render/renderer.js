@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { QUALITY_LEVELS } from './quality.js';
+import { renderSettings } from './quality.js';
 import { clampBloomInput } from './bloom-clamp.js';
 
 /** Wrapper en pass' setSize, så den kører i en brøkdel af opløsningen. */
@@ -57,10 +57,9 @@ export function createRenderer(parent) {
   composer.addPass(new OutputPass());
 
   function applyQuality(levelKey) {
-    const q = QUALITY_LEVELS[levelKey];
-    const pr = Math.min(deviceDpr, q.dpr);
-    renderer.setPixelRatio(pr);
-    composer.setPixelRatio(pr);
+    const q = renderSettings(levelKey, deviceDpr);
+    renderer.setPixelRatio(q.pixelRatio);
+    composer.setPixelRatio(q.pixelRatio);
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.samples = q.samples; rt.dispose(); }
     bloomScale = q.bloomScale;
     aoScale = q.aoScale;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY_LEVELS, createAutoQuality } from '../../src/render/quality.js';
+import { QUALITY_LEVELS, createAutoQuality, renderSettings } from '../../src/render/quality.js';
 
 // Simulerer `frames` billeder jævnt fordelt over `ms` millisekunder fra `start`.
 function runWindow(auto, start, ms, fps) {
@@ -12,11 +12,43 @@ function runWindow(auto, start, ms, fps) {
   return { end: start + ms, last };
 }
 
+// Simulerer billeder med et gentaget mønster af billedtider (ms), indtil `ms` er gået.
+function runPattern(auto, start, ms, pattern) {
+  let t = start, i = 0, last = null;
+  while (t - start < ms) {
+    t += pattern[i++ % pattern.length];
+    const r = auto.tick(t);
+    if (r) last = r;
+  }
+  return { end: t, last };
+}
+
 describe('QUALITY_LEVELS', () => {
   it('has the measured settings from the graphics test', () => {
     expect(QUALITY_LEVELS.high).toMatchObject({ dpr: 2, samples: 4, bloomScale: 0.5, ao: true, aoScale: 0.5 });
-    expect(QUALITY_LEVELS.normal).toMatchObject({ dpr: 1.5, samples: 4, bloomScale: 0.5, ao: true, aoScale: 0.5 });
+    expect(QUALITY_LEVELS.normal).toMatchObject({ dpr: 1.5, samples: 2, bloomScale: 0.5, ao: true, aoScale: 0.5 });
     expect(QUALITY_LEVELS.fast).toMatchObject({ dpr: 1, samples: 2, bloomScale: 0.25, ao: false });
+  });
+});
+
+describe('renderSettings', () => {
+  it('renders Retina screens at full pixel ratio without MSAA (4x MSAA there gave 35 fps in full screen)', () => {
+    expect(renderSettings('high', 2)).toMatchObject({ pixelRatio: 2, samples: 0, ao: true });
+    expect(renderSettings('normal', 2)).toMatchObject({ pixelRatio: 1.5, samples: 0, ao: true });
+  });
+
+  it('keeps MSAA on ordinary (1x) screens, where it is cheap and needed', () => {
+    expect(renderSettings('high', 1)).toMatchObject({ pixelRatio: 1, samples: 4 });
+    expect(renderSettings('normal', 1)).toMatchObject({ pixelRatio: 1, samples: 2 });
+    expect(renderSettings('fast', 2)).toMatchObject({ pixelRatio: 1, samples: 2, ao: false });
+  });
+
+  it('each level is no heavier than the one above it', () => {
+    for (const dpr of [1, 1.5, 2, 3]) {
+      const cost = k => { const s = renderSettings(k, dpr); return s.pixelRatio ** 2 * Math.max(1, s.samples) + (s.ao ? 0.5 : 0); };
+      expect(cost('normal')).toBeLessThanOrEqual(cost('high'));
+      expect(cost('fast')).toBeLessThanOrEqual(cost('normal'));
+    }
   });
 });
 
@@ -70,6 +102,53 @@ describe('createAutoQuality', () => {
     let t = 0;
     for (let i = 0; i < 12; i++) t = runWindow(auto, t, 2000, 10).end;
     expect(auto.level).toBe('fast');
+  });
+
+  it('drops when many frames miss the screen refresh, even if the average stays above 50 fps', () => {
+    const auto = createAutoQuality(opts);
+    auto.reset(0);
+    const stutter = [16.7, 16.7, 16.7, 16.7, 16.7, 33.3];     // 51 fps i snit, men hvert 6. billede hakker
+    let t = runPattern(auto, 0, 2000, stutter).end;
+    t = runPattern(auto, t, 2000, stutter).end;
+    expect(auto.level).toBe('normal');
+  });
+
+  it('does not drop on normal timer jitter at 60 Hz', () => {
+    const auto = createAutoQuality(opts);
+    auto.reset(0);
+    let t = 0;
+    for (let i = 0; i < 4; i++) t = runPattern(auto, t, 2000, [15.9, 17.4, 16.6, 16.9, 16.2]).end;
+    expect(auto.level).toBe('high');
+  });
+
+  it('works on 120 Hz screens: steady 120 fps stays, 70 fps with misses drops', () => {
+    const smooth = createAutoQuality(opts);
+    smooth.reset(0);
+    let t = 0;
+    for (let i = 0; i < 4; i++) t = runPattern(smooth, t, 2000, [8.33]).end;
+    expect(smooth.level).toBe('high');
+
+    const choppy = createAutoQuality(opts);
+    choppy.reset(0);
+    t = 0;
+    for (let i = 0; i < 2; i++) t = runPattern(choppy, t, 2000, [8.33, 16.67, 16.67]).end;
+    expect(choppy.level).toBe('normal');
+  });
+
+  it('ignores a long pause (tab in the background) instead of counting it as lag', () => {
+    const auto = createAutoQuality(opts);
+    auto.reset(0);
+    let t = runPattern(auto, 0, 1900, [16.7]).end;
+    t = runPattern(auto, t + 5000, 2100, [16.7]).end;   // 5 s væk fra fanen
+    t = runPattern(auto, t, 2000, [16.7]).end;
+    expect(auto.level).toBe('high');
+  });
+
+  it('by default reacts within about two seconds', () => {
+    const auto = createAutoQuality();
+    auto.reset(0);
+    runPattern(auto, 0, 2100, [16.7, 33.3]);
+    expect(auto.level).toBe('normal');
   });
 
   it('reports measured fps once per window', () => {

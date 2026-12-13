@@ -19,7 +19,7 @@ const app = document.getElementById('app');
 const hud = document.getElementById('hud');
 
 const gfx = createRenderer(app);
-const quality = createAutoQuality({ thresholdFps: 50, windowMs: 2000, slowWindowsToDrop: 2 });
+const quality = createAutoQuality();      // standarder: 1 s vinduer, fanger også hak (se quality.js)
 
 const track = buildTrack(DRIFT_PAD, gfx);
 gfx.scene.add(track);

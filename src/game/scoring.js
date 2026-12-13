@@ -10,7 +10,7 @@
 const MIN_SPEED_KMH = 20;
 const MIN_ANGLE = 10, MAX_ANGLE = 110;
 const BASE_POINTS = 400;
-const BANK_AFTER = 1.5;            // s uden drift
+export const BANK_AFTER = 1.5;     // s uden drift, før combo bankes (HUD-timeren bruger den)
 const CRASH_SPEED = 4;             // m/s
 
 export const MAX_MULTIPLIER = 10;

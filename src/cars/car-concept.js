@@ -8,7 +8,7 @@ const BASE = import.meta.env?.BASE_URL ?? '/';
 export const CAR_CONCEPT = {
   id: 'car-concept',
   name: 'Concept Car',
-  credit: '"Car Concept" af Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0)',
+  credit: '"Car Concept" by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0)',   // vises i spillet: engelsk
 
   model: {
     url: `${BASE}assets/cars/car-concept/CarConcept.gltf`,

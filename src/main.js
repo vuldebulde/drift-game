@@ -12,8 +12,10 @@ import { createFixedStepper } from './physics/fixed-step.js';
 import { computeAssist } from './physics/assist.js';
 import { createInput, speedSteerFactor } from './input/input.js';
 import { createCameraRig } from './game/camera-rig.js';
-import { createScorer } from './game/scoring.js';
+import { createScorer, BANK_AFTER } from './game/scoring.js';
 import { loadSave, saveGame } from './game/save.js';
+import { createHud } from './ui/hud.js';
+import { createPauseMenu } from './ui/pause-menu.js';
 
 const app = document.getElementById('app');
 const hud = document.getElementById('hud');
@@ -25,17 +27,19 @@ const track = buildTrack(DRIFT_PAD, gfx);
 gfx.scene.add(track);
 const environment = createEnvironment({ ...gfx, track });
 
-const fpsEl = document.createElement('div');
-fpsEl.className = 'fps';
-fpsEl.textContent = '– fps';
-hud.append(fpsEl);
-
-gfx.applyQuality(quality.level);
-quality.reset(performance.now());
+const hudView = createHud(hud);
 
 // Gemte penge og indstillinger (ødelagte data giver bare standarder).
 const save = loadSave();
 const persist = () => saveGame(save);
+
+/** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. */
+function applyQualitySetting() {
+  quality.setManual(save.settings.quality === 'auto' ? null : save.settings.quality);
+  gfx.applyQuality(quality.level);
+  quality.reset(performance.now());
+}
+applyQualitySetting();
 
 // Indlæsning giver et hak – det må ikke få auto-kvaliteten til at skrue ned.
 function setTime(key) {
@@ -43,13 +47,6 @@ function setTime(key) {
 }
 setTime(save.settings.time);
 environment.setWet(save.settings.wet);
-
-// MIDLERTIDIGT indtil pausemenuen (Opgave 10): tidspunkt på tasterne 1-4, våd asfalt på 5.
-const TIME_KEYS = { Digit1: 'day', Digit2: 'sunset', Digit3: 'night', Digit4: 'studio' };
-addEventListener('keydown', e => {
-  if (TIME_KEYS[e.code]) { save.settings.time = TIME_KEYS[e.code]; setTime(save.settings.time); persist(); }
-  if (e.code === 'Digit5') { save.settings.wet = !save.settings.wet; environment.setWet(save.settings.wet); persist(); }
-});
 
 // ---- Bil og kørsel ----
 const { spawn } = DRIFT_PAD;
@@ -65,22 +62,45 @@ const prev = copyPose(vehicle.state, createPose());
 const curr = copyPose(vehicle.state, createPose());
 const ctl = {
   throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
-  autoGear: true, yawAssistTorque: 0, rearGripFactor: 1,
+  autoGear: save.settings.gearbox !== 'manual', yawAssistTorque: 0, rearGripFactor: 1,
 };
 let assistTimer = 0;
 const scorer = createScorer({ pointsPerMoney: 10 });
 scorer.state.money = save.money;
 scorer.state.totalPoints = save.totalPoints;
 let carView = null;
-let lastTrick = '';                     // MIDLERTIDIGT indtil HUD'en (Opgave 10)
 let car = null;
+let menu = null;                        // pausemenuen laves, når bilen (og dens lakvarianter) er indlæst
+let fps = 60;
+
+/** Pausemenuen ændrer en indstilling: gør den til virkelighed med det samme og gem den. */
+function applySetting(change) {
+  Object.assign(save.settings, change);
+  if ('gearbox' in change) ctl.autoGear = change.gearbox !== 'manual';
+  if ('quality' in change) applyQualitySetting();
+  if ('time' in change) setTime(change.time);
+  if ('wet' in change) environment.setWet(change.wet);
+  if ('paint' in change && car) car.setPaint(change.paint);
+  persist();                            // 'assist' læses hvert fysiktrin, 'sound' bruges af lyden (Opgave 12)
+}
 
 loadCarModel(CAR_CONCEPT, gfx).then(model => {
   car = model;
+  if (save.settings.paint && car.paintVariants.includes(save.settings.paint)) car.setPaint(save.settings.paint);
   carView = createCarView(model, P);
   carView.sync(prev, curr, 1);
   gfx.scene.add(model.root);
+  menu = createPauseMenu(hud, save.settings, applySetting, {
+    paints: car.paintVariants,
+    onClose: () => quality.reset(performance.now()),
+    credits: [
+      `Car: ${CAR_CONCEPT.credit}`,
+      'Skies and asphalt: Poly Haven (CC0)',
+      'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
+    ],
+  });
   window.__game.car = model;
+  window.__game.menu = menu;
   quality.reset(performance.now());
 });
 
@@ -92,6 +112,7 @@ function resetCar() {
   rig.snap();
 }
 
+const view = {};                        // genbruges hvert billede (felterne: se hud.js)
 let last = performance.now();
 gfx.renderer.setAnimationLoop(() => {
   const now = performance.now();
@@ -99,7 +120,13 @@ gfx.renderer.setAnimationLoop(() => {
   last = now;
   const c = input.poll(Math.min(frameDt, 0.1));
 
-  if (car) {
+  if (c.pause && menu) {
+    menu.toggle();
+    input.releaseAll();                   // ingen taster "hænger", når spillet fortsætter
+  }
+  const paused = menu?.isOpen ?? false;
+
+  if (car && !paused) {
     if (c.reset) resetCar();
     if (c.cameraToggle) { rig.mode = rig.mode === 'chase' ? 'hood' : 'chase'; rig.snap(); }
 
@@ -126,7 +153,7 @@ gfx.renderer.setAnimationLoop(() => {
         speedKmh: s.speed * 3.6, driftAngleDeg: s.driftAngle, impactSpeed: hit.impactSpeed, impactRear: hit.impactRear,
       });
       for (const ev of events) {
-        if (ev.type === 'trick') lastTrick = `${ev.name} +${ev.points.toLocaleString('en-US')}`;
+        hudView.push(ev);
         if (ev.type === 'bank') {
           save.money = scorer.state.money;
           save.totalPoints = scorer.state.totalPoints;
@@ -143,19 +170,26 @@ gfx.renderer.setAnimationLoop(() => {
   }
 
   gfx.render();
-  const q = quality.tick(performance.now());
+  // Menuen giver hak (nye shadere ved lakskift, ny himmel) – de må ikke få Auto til at skrue ned.
+  const q = paused ? null : quality.tick(performance.now());
   if (q) {
     if (q.changed) gfx.applyQuality(q.level);
-    const s = vehicle.state;
-    // MIDLERTIDIG køre-info indtil HUD'en (Opgave 10). Spillets tekst er på engelsk.
-    const gear = s.gear === -1 ? 'R' : s.gear === 0 ? 'N' : s.gear;
-    const n = v => Math.round(v).toLocaleString('en-US');
-    fpsEl.textContent = `${Math.round(q.fps)} fps · ${QUALITY_LEVELS[q.level].name}${quality.isAuto ? ' (auto)' : ''}`
-      + ` · ${n(s.speed * 3.6)} km/h · gear ${gear} · ${n(s.rpm)} rpm · ${n(Math.abs(s.driftAngle))}°`
-      + ` · combo ${n(scorer.state.comboPoints)} x${scorer.state.multiplier} · ${lastTrick}`
-      + ` · total ${n(scorer.state.totalPoints)} · money ${n(scorer.state.money)}`;
+    fps = q.fps;
   }
+  const s = vehicle.state, sc = scorer.state;
+  view.comboPoints = sc.comboPoints;
+  view.multiplier = sc.multiplier;
+  view.multiplierProgress = sc.multiplierProgress;
+  view.comboFrac = sc.comboPoints > 0 ? 1 - sc.idleTime / BANK_AFTER : 1;
+  view.totalPoints = sc.totalPoints;
+  view.money = sc.money;
+  view.speedKmh = s.speed * 3.6;
+  view.gear = s.gear;
+  view.rpmFrac = s.rpm / P.engine.redlineRpm;
+  view.fps = fps;
+  view.qualityName = QUALITY_LEVELS[quality.level].name + (quality.isAuto ? ' (auto)' : '');
+  hudView.update(view);
 });
 
 // Til test/udvikling
-window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save };
+window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save, hud: hudView };

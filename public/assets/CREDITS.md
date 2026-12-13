@@ -27,6 +27,12 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 glasset er erstattet med et tonet glas uden transmission, og forhjulene er rettet ud.
 Logoet er ikke omfattet af CC BY-licensen og vises aldrig i spillet; filen ligger her kun, fordi modelfilen henviser til den.
 
+## Skrifttyper – `fonts/`
+
+| Fil | Kilde | Licens |
+|-----|-------|--------|
+| `Archivo.ttf`, `Archivo-Italic.ttf` | "Archivo" af Omnibus-Type – https://github.com/Omnibus-Type/Archivo (via Google Fonts) | SIL Open Font License 1.1 – se `fonts/OFL.txt` |
+
 ## Kode
 
 - three.js (MIT), herunder `RoomEnvironment` til studie-lyset.

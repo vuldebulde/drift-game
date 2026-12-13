@@ -1,6 +1,7 @@
 // Bygger 3D-banen ud fra banedata (fx DRIFT_PAD): asfalt, malede linjer, autoværn og lygtepæle.
 // Overført fra grafiktesten (spike-showroom/scene.js), nu i meter.
 import * as THREE from 'three';
+import { applyNoTile } from '../render/no-tile.js';
 
 const BASE = import.meta.env.BASE_URL;
 const TILE_METERS = 2.5;        // ét asfalt-fliseelement ≈ 2,5 m
@@ -33,6 +34,7 @@ function makeGround(pad, tiled) {
     roughnessMap: tiled('asphalt_track_rough_2k.jpg', repeat, false),
     roughness: 1.0,
   });
+  applyNoTile(material);   // ellers ses fliserne som firkanter/bånd ud over banen
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(pad.groundRadius, 128), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;

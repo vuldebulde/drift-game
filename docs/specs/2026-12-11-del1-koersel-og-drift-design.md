@@ -150,3 +150,17 @@ Spillet bygges i fem dele, én ad gangen: **1. Kørsel og drift** → 2. Tuning 
 - Hvordan motor- og dæklyd laves: optagede lyde (CC0) eller lyd, der laves i koden.
 - Hvilken knap på controlleren der er håndbremse, og andre detaljer om controller-tildelingen.
 - Detaljer om filstruktur, partikler, dækspor og pausemenu.
+
+## Ændring 2026-12-13 (brugerens ønsker)
+
+**Sprog:** alt, spilleren ser i spillet (HUD, menuer, trick-navne, enheder), er på **engelsk**: km/h, tal med `en-US`-format (1,234). Erstatter kravet om dansk tekst i planens globale krav.
+
+**Point og multiplier** (erstatter §6.3's tidsbaserede multiplier):
+- Multiplieren stiger af de **point, man tjener** i combo'en: langsomt i starten, så hurtigere og hurtigere, jo længere streaken holdes. Trick-bonusser tæller med, så gode tricks får multiplieren til at stige hurtigere.
+- Når combo'en slutter (bank efter 1,5 s uden drift, eller tab ved hårdt sammenstød), **starter multiplieren forfra på ×1**. Det er straffen for at slippe driften.
+- **Tricks** giver bonuspoint (ganget med multiplieren), og jo bedre de laves, jo flere point:
+  - **Big Angle**: at holde en stor vinkel (≥ 60°) – større vinkel giver mere.
+  - **Drift Change**: at skifte driftretning (venstre ↔ højre) uden at slippe driften – større vinkel og hurtigere skift giver mere.
+  - **Long Drift**: en lang drift uden pause – bonussen vokser, jo længere den holdes.
+  - **Wall Tap**: at røre autoværnet let med bagenden under drift – mere ved større vinkel. Et hårdt stød taber stadig combo'en.
+- De præcise tal er builderens valg og justeres ved prøvekørslen.

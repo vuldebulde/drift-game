@@ -50,8 +50,8 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
 
   // Intern tilstand (genbruges – ingen nye objekter i step, så skraldespanden ikke giver hak).
   let heaveVel = 0, pitchRate = 0, rollRate = 0;
-  const result = { impactSpeed: 0 };
-  const hitOut = { impactSpeed: 0 };
+  const result = { impactSpeed: 0, impactRear: false };
+  const hitOut = { impactSpeed: 0, impactRear: false };
   const prevComp = new Float64Array(4);
   const fx = new Float64Array(4);
   const tireIn = { slipAngle: 0, slipRatio: 0, load: 0, tire: p.tire, isRear: false };
@@ -229,13 +229,17 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
   /** Ét fysiktrin. Med `track` køres sammenstød i hvert delskridt (ingen tunnelering). */
   function step(dt, controls, ground = () => 0, track = null) {
     result.impactSpeed = 0;
+    result.impactRear = false;
     if (!(dt > 0)) return result;
     const h = dt / SUBSTEPS;
     for (let n = 0; n < SUBSTEPS; n++) {
       substep(h, controls, ground, n === 0);
       if (track) {
         resolveCollisions(state, p.collision, track, p, hitOut);
-        if (hitOut.impactSpeed > result.impactSpeed) result.impactSpeed = hitOut.impactSpeed;
+        if (hitOut.impactSpeed > result.impactSpeed) {
+          result.impactSpeed = hitOut.impactSpeed;
+          result.impactRear = hitOut.impactRear;
+        }
       }
     }
 

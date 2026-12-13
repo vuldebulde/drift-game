@@ -56,14 +56,16 @@ const contacts = Array.from({ length: MAX_CONTACTS }, () => ({
 
 /**
  * Løser alle sammenstød for bilens nuværende position (ændrer state.x/z/vx/vz/yawRate).
- * Returnerer { impactSpeed }: den største fart (m/s) bilen ramte med langs normalen.
+ * Returnerer { impactSpeed, impactRear }: den største fart (m/s) bilen ramte med langs normalen,
+ * og om det stød var med bagenden (til "Wall Tap").
  *
  * 1) Find alle kontakter. 2) Skub bilen ud – kun det der mangler langs hver normal, så fire
  * cirkler mod samme væg ikke skubber fire gange. 3) Løs impulserne for alle kontakter sammen over
  * nogle gennemløb (projected Gauss-Seidel), så de ikke giver ekstra energi.
  */
-export function resolveCollisions(state, col, track, def, out = { impactSpeed: 0 }) {
+export function resolveCollisions(state, col, track, def, out = { impactSpeed: 0, impactRear: false }) {
   out.impactSpeed = 0;
+  out.impactRear = false;
   if (!track) return out;
   const n = col.circles;
   const list = carCircles(state, col, circles.length >= n ? circles : null);
@@ -96,7 +98,11 @@ export function resolveCollisions(state, col, track, def, out = { impactSpeed: 0
   for (let i = 0; i < count; i++) {
     const k = contacts[i];
     const vn = pointVel(state, k, k.nx, k.nz);
-    if (-vn > out.impactSpeed) out.impactSpeed = -vn;
+    if (-vn > out.impactSpeed) {
+      out.impactSpeed = -vn;
+      // Bagenden: kontaktpunktet ligger bag tyngdepunktet langs bilens næse.
+      out.impactRear = k.rx * Math.sin(state.yaw) + k.rz * Math.cos(state.yaw) < 0;
+    }
     k.target = vn < 0 ? -RESTITUTION * vn : 0;
   }
   for (let it = 0; it < ITERATIONS; it++) {

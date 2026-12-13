@@ -17,7 +17,7 @@
 - Enheder: **1 enhed = 1 meter**, sekunder, kg, radianer internt. km/t og grader bruges kun i UI og pointregler.
 - Ydelse: **60 billeder/sek på "Høj" i Retina-opløsning** på Apple M5. Fysikken må højst bruge **ca. 1 ms pr. billede**.
 - Grafikvalg fra testen: HDRI kun som himmel (ingen fotojord), dis i horisontfarven, GTAO, bloom i halv opløsning, **intet glas med `transmission`**, kvalitetsniveauer Høj/Normal/Hurtig + Auto med FPS-måler.
-- Al tekst, brugeren ser, er på dansk.
+- Al tekst, brugeren ser, er på **engelsk** (ændret 2026-12-13, se spec "Ændring 2026-12-13"). Kode-kommentarer må være på dansk.
 - Fysikmoduler (`src/physics/`, `src/game/scoring.js`, `src/game/save.js`) må ikke importere three.js. Det holder dem testbare og hurtige.
 
 ## Review-fokus

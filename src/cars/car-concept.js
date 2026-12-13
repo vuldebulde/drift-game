@@ -7,7 +7,7 @@ const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const CAR_CONCEPT = {
   id: 'car-concept',
-  name: 'Konceptbil',
+  name: 'Concept Car',
   credit: '"Car Concept" af Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0)',
 
   model: {

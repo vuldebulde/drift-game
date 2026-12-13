@@ -36,6 +36,6 @@ describe('CAR_CONCEPT', () => {
 
   it('names the four wheel groups of the model', () => {
     expect(CAR_CONCEPT.model.wheelNodes).toEqual({ fl: 'WheelFrontL', fr: 'WheelFrontR', rl: 'WheelRearL', rr: 'WheelRearR' });
-    expect(CAR_CONCEPT.name).toBe('Konceptbil');
+    expect(CAR_CONCEPT.name).toBe('Concept Car');
   });
 });

@@ -72,6 +72,7 @@ const scorer = createScorer({ pointsPerMoney: 10 });
 scorer.state.money = save.money;
 scorer.state.totalPoints = save.totalPoints;
 let carView = null;
+let lastTrick = '';                     // MIDLERTIDIGT indtil HUD'en (Opgave 10)
 let car = null;
 
 loadCarModel(CAR_CONCEPT, gfx).then(model => {
@@ -119,10 +120,13 @@ gfx.renderer.setAnimationLoop(() => {
       ctl.shiftUp = first && c.shiftUp;           // kant-udløst: kun i billedets første fysiktrin
       ctl.shiftDown = first && c.shiftDown;
       first = false;
-      const { impactSpeed } = vehicle.step(dt, ctl, flat, DRIFT_PAD);
+      const hit = vehicle.step(dt, ctl, flat, DRIFT_PAD);
       copyPose(s, curr);
-      const events = scorer.update(dt, { speedKmh: s.speed * 3.6, driftAngleDeg: s.driftAngle, impactSpeed });
+      const events = scorer.update(dt, {
+        speedKmh: s.speed * 3.6, driftAngleDeg: s.driftAngle, impactSpeed: hit.impactSpeed, impactRear: hit.impactRear,
+      });
       for (const ev of events) {
+        if (ev.type === 'trick') lastTrick = `${ev.name} +${ev.points.toLocaleString('en-US')}`;
         if (ev.type === 'bank') {
           save.money = scorer.state.money;
           save.totalPoints = scorer.state.totalPoints;
@@ -143,12 +147,13 @@ gfx.renderer.setAnimationLoop(() => {
   if (q) {
     if (q.changed) gfx.applyQuality(q.level);
     const s = vehicle.state;
-    // MIDLERTIDIG køre-info indtil HUD'en (Opgave 10).
+    // MIDLERTIDIG køre-info indtil HUD'en (Opgave 10). Spillets tekst er på engelsk.
     const gear = s.gear === -1 ? 'R' : s.gear === 0 ? 'N' : s.gear;
+    const n = v => Math.round(v).toLocaleString('en-US');
     fpsEl.textContent = `${Math.round(q.fps)} fps · ${QUALITY_LEVELS[q.level].name}${quality.isAuto ? ' (auto)' : ''}`
-      + ` · ${Math.round(s.speed * 3.6)} km/t · gear ${gear} · ${Math.round(s.rpm)} rpm · ${Math.round(Math.abs(s.driftAngle))}°`
-      + ` · combo ${Math.round(scorer.state.comboPoints).toLocaleString('da-DK')} ×${scorer.state.multiplier}`
-      + ` · total ${scorer.state.totalPoints.toLocaleString('da-DK')} · penge ${scorer.state.money.toLocaleString('da-DK')}`;
+      + ` · ${n(s.speed * 3.6)} km/h · gear ${gear} · ${n(s.rpm)} rpm · ${n(Math.abs(s.driftAngle))}°`
+      + ` · combo ${n(scorer.state.comboPoints)} x${scorer.state.multiplier} · ${lastTrick}`
+      + ` · total ${n(scorer.state.totalPoints)} · money ${n(scorer.state.money)}`;
   }
 });
 

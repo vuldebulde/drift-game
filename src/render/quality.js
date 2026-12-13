@@ -2,9 +2,9 @@
 // Tallene er målt i grafiktesten (spike-showroom) på Apple M5 i Retina-opløsning.
 
 export const QUALITY_LEVELS = {
-  high:   { name: 'Høj',    dpr: 2,   samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
+  high:   { name: 'High',   dpr: 2,   samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
   normal: { name: 'Normal', dpr: 1.5, samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
-  fast:   { name: 'Hurtig', dpr: 1,   samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5 },
+  fast:   { name: 'Fast',   dpr: 1,   samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5 },
 };
 
 const ORDER = ['high', 'normal', 'fast'];

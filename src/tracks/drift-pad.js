@@ -11,7 +11,7 @@ const lamps = [
 ];
 
 export const DRIFT_PAD = {
-  name: 'Drift-pladsen',
+  name: 'Drift Pad',
   spawn: { x: 0, z: -22, yaw: 0 },
   // Autoværn som linjestykker med en tykkelse (kapsler) – let at kollidere imod
   barriers: corners.map(([x, z], i) => {

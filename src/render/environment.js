@@ -12,13 +12,13 @@ const HDRI = `${import.meta.env.BASE_URL}assets/hdri/`;
 // almindelige tærskel lægger gløden et slør over hele billedet, når man kører mod solen.
 // 20 lader kun lampehoveder (≈34) og blanke solrefleksioner gløde.
 export const TIMES = {
-  day:    { name: 'Dag',        file: 'kloofendal_48d_partly_cloudy_puresky_4k.hdr', exposure: 0.75, sun: 3.2,  sunColor: 0xfff4e6, sky: 1,
+  day:    { name: 'Day',        file: 'kloofendal_48d_partly_cloudy_puresky_4k.hdr', exposure: 0.75, sun: 3.2,  sunColor: 0xfff4e6, sky: 1,
             bloom: 0,    lamps: 0,    fog: [80, 700], minSunDeg: 20, envIntensity: 1.0 },
-  sunset: { name: 'Solnedgang', file: 'belfast_sunset_puresky_4k.hdr',              exposure: 0.55, sun: 2.6,  sunColor: 0xffc58a, sky: 1, fogTint: 0.45,
+  sunset: { name: 'Sunset',     file: 'belfast_sunset_puresky_4k.hdr',              exposure: 0.55, sun: 2.6,  sunColor: 0xffc58a, sky: 1, fogTint: 0.45,
             bloom: 0.12, bloomThreshold: 20, lamps: 1400, fog: [80, 650], minSunDeg: 9, envIntensity: 1.0 },
-  night:  { name: 'Nat',        file: 'qwantani_night_puresky_2k.hdr',               exposure: 1.0,  sun: 0.12, sunColor: 0xa9c4ff, sky: 0.05,
+  night:  { name: 'Night',      file: 'qwantani_night_puresky_2k.hdr',               exposure: 1.0,  sun: 0.12, sunColor: 0xa9c4ff, sky: 0.05,
             bloom: 0.35, lamps: 2600, fog: [60, 420], minSunDeg: 35, envIntensity: 1.0 },
-  studio: { name: 'Studie',     studio: true,                                        exposure: 1.0,  sun: 1.8,  sunColor: 0xffffff, sky: 1,
+  studio: { name: 'Studio',     studio: true,                                        exposure: 1.0,  sun: 1.8,  sunColor: 0xffffff, sky: 1,
             bloom: 0.05, lamps: 0,    fog: [40, 170], minSunDeg: 30, envIntensity: 0.8 },
 };
 

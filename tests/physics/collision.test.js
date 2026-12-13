@@ -76,6 +76,19 @@ describe('resolveCollisions', () => {
     expect(Math.abs(s.yawRate)).toBeGreaterThan(0.05);
   });
 
+  it('tells whether the hit was with the rear or the front of the car', () => {
+    const wallBehind = { barriers: [{ a: { x: -10, z: -3 }, b: { x: 10, z: -3 }, radius: 0.35 }], poles: [] };
+    const rear = { x: 0, z: -3 + 0.35 + COL.length / 2 - 0.05, yaw: 0, vx: 0, vz: -3, yawRate: 0 };
+    expect(resolveCollisions(rear, COL, wallBehind, P)).toMatchObject({ impactRear: true });
+    const wallAhead = { barriers: [{ a: { x: -10, z: 3 }, b: { x: 10, z: 3 }, radius: 0.35 }], poles: [] };
+    const front = { x: 0, z: 3 - 0.35 - COL.length / 2 + 0.05, yaw: 0, vx: 0, vz: 3, yawRate: 0 };
+    expect(resolveCollisions(front, COL, wallAhead, P)).toMatchObject({ impactRear: false });
+    // drejet bil: bagenden peger mod +x
+    const turned = { x: 5 - 0.35 - COL.length / 2 + 0.05, z: 0, yaw: -Math.PI / 2, vx: 3, vz: 0, yawRate: 0 };
+    const wallRight = { barriers: [{ a: { x: 5, z: -10 }, b: { x: 5, z: 10 }, radius: 0.35 }], poles: [] };
+    expect(resolveCollisions(turned, COL, wallRight, P)).toMatchObject({ impactRear: true });
+  });
+
   it('reports nothing when the car is clear', () => {
     const s = { x: 0, z: 0, yaw: 0, vx: 10, vz: 0, yawRate: 0 };
     expect(resolveCollisions(s, COL, DRIFT_PAD, P).impactSpeed).toBe(0);
@@ -85,7 +98,7 @@ describe('resolveCollisions', () => {
 describe('vehicle with a track', () => {
   it('without a track there is no collision and step still returns { impactSpeed: 0 }', () => {
     const v = createVehicle(P, { x: 0, z: 0, yaw: 0 });
-    expect(v.step(DT, controls(), flat)).toEqual({ impactSpeed: 0 });
+    expect(v.step(DT, controls(), flat)).toEqual({ impactSpeed: 0, impactRear: false });
   });
 
   it('250 km/h head-on into the barrier: stays inside, one big impact, all numbers finite', () => {

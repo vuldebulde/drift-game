@@ -64,7 +64,7 @@ export function createRenderer(parent) {
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.samples = q.samples; rt.dispose(); }
     bloomScale = q.bloomScale;
     aoScale = q.aoScale;
-    gtao.enabled = q.ao;     // AO tegner scenen en ekstra gang – slås fra på "Hurtig"
+    gtao.enabled = q.ao;     // AO tegner scenen en ekstra gang – slås fra på "Fast"
     composer.setSize(w(), h());
   }
 

@@ -80,3 +80,12 @@ describe('createAutoQuality', () => {
     expect(last.fps).toBeLessThanOrEqual(61);
   });
 });
+
+describe('player-facing names', () => {
+  it('are in English', async () => {
+    const { QUALITY_LEVELS } = await import('../../src/render/quality.js');
+    expect(Object.values(QUALITY_LEVELS).map(q => q.name)).toEqual(['High', 'Normal', 'Fast']);
+    const { DRIFT_PAD } = await import('../../src/tracks/drift-pad.js');
+    expect(DRIFT_PAD.name).toBe('Drift Pad');
+  });
+});

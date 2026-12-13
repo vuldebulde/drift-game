@@ -110,6 +110,16 @@ describe('createHud: dashboard', () => {
     expect($('dash').classList.contains('redline')).toBe(false);
   });
 
+  it('fills the rev arc in proportion to the revs, capped at full', () => {
+    const filled = () => Number($('revs').getAttribute('stroke-dasharray').split(' ')[0]);
+    show({ rpmFrac: 0.5 });
+    expect(filled()).toBeCloseTo(Math.PI * 120 * 0.5, 0);
+    show({ rpmFrac: 1.4 });
+    expect(filled()).toBeCloseTo(Math.PI * 120, 0);
+    show({ rpmFrac: 0 });
+    expect(filled()).toBe(0);
+  });
+
   it('shows speed, total points and money', () => {
     show({ speedKmh: 127.4, totalPoints: 48210, money: 4821 });
     expect($('speed').textContent).toBe('127');

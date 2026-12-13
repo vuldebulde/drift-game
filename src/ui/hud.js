@@ -1,13 +1,16 @@
-// HUD: combo-"klistermærket" øverst i midten (point, multiplier, fremskridt mod næste multiplier,
-// combo-timer), tricks der klistres på nedenunder, total og penge nederst til venstre, fart, gear og
-// omdrejninger nederst til højre. Spillets tekst er på engelsk; tal i en-US-format.
+// HUD ("Heat"): combo-tal med multiplier-mærke og en dækvarme-bjælke mod næste multiplier øverst
+// i midten, tricks som små chips nedenunder, penge og point nederst til venstre, og en halvcirkel-
+// omdrejningsmåler med fart og gear nederst i midten. Spillets tekst er på engelsk; tal i en-US-format.
 // DOM'en skrives højst 30 gange i sekundet og kun, når en værdi faktisk ændrer sig.
 
 const FRAME_MS = 1000 / 30;
-const TRICK_MS = 2200;                       // så længe et trick-mærke bliver hængende
+const TRICK_MS = 2200;                       // så længe en trick-chip bliver hængende
 const FLASH_MS = { lost: 1400, banked: 1700 };
 const MAX_TRICKS = 4;
 const REDLINE = 0.9;
+const SVG = 'http://www.w3.org/2000/svg';
+const ARC = 'M 20 140 A 120 120 0 0 1 260 140';  // halvcirkel, radius 120
+const ARC_LEN = Math.PI * 120;
 
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -21,6 +24,13 @@ function el(tag, className, hud, parent) {
   return e;
 }
 
+function svg(tag, attrs, parent) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent?.append(e);
+  return e;
+}
+
 /** Genstarter en CSS-animation ved at fjerne klassen, tvinge en reflow og sætte den igen. */
 function replay(e, className) {
   e.classList.remove(className);
@@ -28,37 +38,47 @@ function replay(e, className) {
   e.classList.add(className);
 }
 
+/** Omdrejningsbuen: en mørk bue bagved og en farvet bue, der fyldes med omdrejningerne. */
+function buildArc(parent) {
+  const s = svg('svg', { class: 'speedo-arc', width: 280, height: 150, viewBox: '0 0 280 150', 'aria-hidden': 'true' }, parent);
+  const grad = svg('linearGradient', { id: 'hud-heat', x1: 0, x2: 1 }, svg('defs', {}, s));
+  for (const [offset, color] of [[0, '#ff5a1f'], [0.7, '#ffb21f'], [1, '#ffe27a']]) {
+    svg('stop', { offset, 'stop-color': color }, grad);
+  }
+  svg('path', { class: 'speedo-track', d: ARC }, s);
+  return svg('path', { class: 'speedo-fill', 'data-hud': 'revs', d: ARC, stroke: 'url(#hud-heat)', 'stroke-dasharray': `0 ${ARC_LEN + 20}` }, s);
+}
+
 export function createHud(root, { now = () => performance.now() } = {}) {
   const hud = el('div', 'hud', null, root);
 
-  // ---- combo (øverst i midten) ----
-  const combo = el('div', 'combo', 'combo', hud);
+  // ---- combo og trick-chips (én kolonne øverst i midten) ----
+  const top = el('div', 'hud-top', null, hud);
+  const combo = el('div', 'combo', 'combo', top);
   combo.dataset.state = 'hidden';
-  const sticker = el('div', 'combo-sticker', null, combo);
-  const points = el('span', 'combo-points', 'combo-points', sticker);
-  const mult = el('div', 'combo-mult', 'mult', combo);
-  const meter = el('div', 'combo-meter', null, combo);
-  const progress = el('i', 'combo-progress', 'mult-progress', meter);
+  const row = el('div', 'combo-row', null, combo);
+  const points = el('span', 'combo-points', 'combo-points', row);
+  const mult = el('span', 'combo-mult', 'mult', row);
+  const bar = el('div', 'combo-bar', null, combo);
+  const progress = el('i', 'combo-progress', 'mult-progress', bar);
   const timer = el('i', 'combo-timer', 'combo-timer', combo);
   const note = el('div', 'combo-note', 'combo-note', combo);
-  const tricks = el('div', 'tricks', 'tricks', hud);
+  const tricks = el('div', 'tricks', 'tricks', top);
 
-  // ---- total og penge (nederst til venstre) ----
-  const bank = el('div', 'bank', null, hud);
-  const totalRow = el('div', 'bank-row', null, bank);
-  el('span', 'bank-label', null, totalRow).textContent = 'Points';
-  const total = el('span', 'bank-total', 'total', totalRow);
-  const money = el('div', 'bank-money', 'money', bank);
+  // ---- penge og point (nederst til venstre) ----
+  const wallet = el('div', 'wallet', null, hud);
+  const money = el('div', 'wallet-money', 'money', wallet);
+  const totalRow = el('div', 'wallet-total', null, wallet);
+  const total = el('span', null, 'total', totalRow);
+  el('span', null, null, totalRow).textContent = ' points';
 
-  // ---- fart, gear, omdrejninger (nederst til højre) ----
-  const dash = el('div', 'dash', 'dash', hud);
-  const speedRow = el('div', 'dash-speed', null, dash);
-  const speed = el('span', 'dash-kmh', 'speed', speedRow);
-  el('span', 'dash-unit', null, speedRow).textContent = 'km/h';
-  const gearBox = el('div', 'dash-gearbox', null, dash);
-  const gear = el('span', 'dash-gear', 'gear', gearBox);
-  const revs = el('div', 'dash-revs', null, gearBox);
-  const revFill = el('i', 'dash-revs-fill', null, revs);
+  // ---- omdrejninger, fart og gear (nederst i midten) ----
+  const dash = el('div', 'speedo', 'dash', hud);
+  const arcFill = buildArc(dash);
+  const gear = el('span', 'speedo-gear', 'gear', dash);
+  const read = el('div', 'speedo-read', null, dash);
+  const speed = el('strong', 'speedo-kmh', 'speed', read);
+  el('small', null, null, read).textContent = 'km/h';
 
   const fps = el('div', 'fps', 'fps', hud);
 
@@ -74,8 +94,7 @@ export function createHud(root, { now = () => performance.now() } = {}) {
   let lastWrite = -Infinity;
   let flash = null;          // { state: 'lost' | 'banked', points, until }
   let bumpPending = false;
-  const stickers = [];       // { el, born } – nyeste først
-  let trickCount = 0;
+  const chips = [];          // { el, born } – nyeste først
 
   return {
     /** Kaldes hvert billede med spillets tilstand (se main.js for felterne). */
@@ -100,13 +119,14 @@ export function createHud(root, { now = () => performance.now() } = {}) {
       put('timer', scale(view.comboFrac), v => { timer.style.transform = v; });
       if (bumpPending) { replay(mult, 'bump'); bumpPending = false; }
 
-      while (stickers.length && t - stickers[stickers.length - 1].born > TRICK_MS) stickers.pop().el.remove();
+      while (chips.length && t - chips[chips.length - 1].born > TRICK_MS) chips.pop().el.remove();
 
       text('total', total, fmt(view.totalPoints));
       text('money', money, `$${fmt(view.money)}`);
       text('speed', speed, fmt(view.speedKmh));
       text('gear', gear, view.gear === -1 ? 'R' : view.gear === 0 ? 'N' : String(view.gear));
-      put('revs', scale(view.rpmFrac), v => { revFill.style.transform = v; });
+      const revs = Math.round(clamp01(view.rpmFrac) * ARC_LEN * 10) / 10;
+      put('revs', revs, v => arcFill.setAttribute('stroke-dasharray', `${v} ${ARC_LEN + 20}`));
       put('redline', view.rpmFrac > REDLINE, v => dash.classList.toggle('redline', v));
       text('fps', fps, `${Math.round(view.fps)} fps, ${view.qualityName}`);
     },
@@ -115,13 +135,12 @@ export function createHud(root, { now = () => performance.now() } = {}) {
     push(ev) {
       const t = now();
       if (ev.type === 'trick') {
-        const s = el('div', 'trick');
-        s.style.setProperty('--r', `${trickCount++ % 2 ? 2 : -2}deg`);   // skiftevis skæve, som klistret på
-        el('span', 'trick-name', null, s).textContent = ev.name;
-        el('span', 'trick-points', null, s).textContent = `+${fmt(ev.points)}`;
-        tricks.prepend(s);
-        stickers.unshift({ el: s, born: t });
-        while (stickers.length > MAX_TRICKS) stickers.pop().el.remove();
+        const c = el('div', 'trick');
+        el('span', 'trick-name', null, c).textContent = ev.name;
+        el('span', 'trick-points', null, c).textContent = `+${fmt(ev.points)}`;
+        tricks.prepend(c);
+        chips.unshift({ el: c, born: t });
+        while (chips.length > MAX_TRICKS) chips.pop().el.remove();
       } else if (ev.type === 'bank' || ev.type === 'lost') {
         const state = ev.type === 'bank' ? 'banked' : 'lost';
         flash = { state, points: ev.points, until: t + FLASH_MS[state] };

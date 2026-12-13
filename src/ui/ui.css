@@ -1,5 +1,6 @@
-/* Spillets HUD og pausemenu. Udtrykket er race-decals: tal som skrå, fede "klistermærker"
-   med hård skygge, i farver hentet fra banen (hvidt klistermærke, sort blæk, vejstribe-gul, bremserød). */
+/* Spillets HUD og pausemenu, stil "Heat": runde, mørke, gennemsigtige felter og én farve, der
+   går fra glødende orange til gul ligesom varme dæk og bremser. Varmen bruges kun til det, der
+   betyder noget lige nu: multiplier, bjælken mod næste multiplier og omdrejningerne. */
 
 @font-face {
   font-family: 'Archivo';
@@ -19,13 +20,12 @@
 }
 
 :root {
-  --decal: #f5f5f0;          /* klistermærke-papir */
-  --ink: #15161a;            /* tryk på klistermærket */
-  --paint: #e8b428;          /* samme gule som vejstriberne */
-  --brake: #e5322d;          /* combo tabt, rødt felt */
-  --smoke: rgba(236, 239, 243, 0.68);
-  --slant: -12deg;
-  --hard-shadow: 5px 6px 0 rgba(0, 0, 0, 0.38);
+  --heat: linear-gradient(90deg, #ff5a1f, #ffb21f 70%, #ffe27a);
+  --heat-text: #ffc23d;            /* varmens gule, til små tal og "$" */
+  --heat-ink: #1a0f05;             /* tekst oven på varme-farven */
+  --hot: #ff3b30;                  /* redline og tabt combo */
+  --glass: rgba(12, 12, 14, 0.55); /* mørkt, gennemsigtigt felt */
+  --dim: rgba(255, 255, 255, 0.7);
 }
 
 html, body { margin: 0; height: 100%; background: #08090b; color: #fff; overflow: hidden;
@@ -34,141 +34,127 @@ canvas { display: block; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 
 .hud { position: absolute; inset: 0; font-family: 'Archivo', system-ui, sans-serif;
-  font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 
-/* ---------- combo: det ene store element ---------- */
+/* ---------- combo og tricks, øverst i midten ---------- */
 
-.combo { position: absolute; top: clamp(18px, 6vh, 64px); left: 50%; transform: translateX(-50%);
-  display: grid; justify-items: center; transition: opacity 180ms ease; }
+.hud-top { position: absolute; top: clamp(16px, 4vh, 40px); left: 50%; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 12px; }
+
+.combo { display: grid; justify-items: center; transition: opacity 180ms ease; }
 .combo[data-state='hidden'] { opacity: 0; }
 
-.combo-sticker { position: relative; background: var(--decal); color: var(--ink);
-  padding: 0.06em 0.42em 0.02em 0.34em; transform: skewX(var(--slant)) rotate(-2deg);
-  box-shadow: inset 0 0 0 3px var(--decal), inset 0 0 0 5px rgba(21, 22, 26, 0.85), var(--hard-shadow);
-  text-shadow: none; }
-.combo-points { display: block; font-size: clamp(44px, 7vw, 96px); line-height: 1; font-weight: 900;
-  font-stretch: 125%; letter-spacing: -0.02em; }
+.combo-row { display: flex; align-items: center; gap: 14px; }
+.combo-points { font-size: clamp(44px, 4.8vw, 72px); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.combo-mult { padding: 6px 12px; border-radius: 12px; background: var(--heat); color: var(--heat-ink);
+  font-size: clamp(20px, 1.9vw, 28px); font-weight: 900; line-height: 1.1; text-shadow: none;
+  box-shadow: 0 6px 22px rgba(255, 120, 30, 0.45); }
+.combo-mult.bump { animation: mult-bump 360ms cubic-bezier(0.2, 1.7, 0.4, 1); }
 
-.combo-mult { position: absolute; top: -0.35em; right: -1.5em; padding: 0.1em 0.34em 0.04em;
-  background: var(--paint); color: var(--ink); font-size: clamp(22px, 3vw, 40px); line-height: 1;
-  font-weight: 900; font-stretch: 125%; transform: skewX(var(--slant)) rotate(7deg);
-  box-shadow: var(--hard-shadow); text-shadow: none; }
-.combo-mult.bump { animation: mult-bump 320ms cubic-bezier(0.2, 1.8, 0.4, 1); }
+/* Bjælken mod næste multiplier. Fyldet skaleres fra venstre; den runde kant kommer fra beholderen. */
+.combo-bar { width: clamp(240px, 27vw, 380px); height: 10px; margin-top: 12px; border-radius: 99px;
+  background: rgba(0, 0, 0, 0.45); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.combo-progress { display: block; height: 100%; background: var(--heat); transform-origin: left;
+  box-shadow: 0 0 14px rgba(255, 160, 40, 0.8); transition: transform 140ms linear; }
+/* Tynd streg, der løber ud, når bilen ikke længere driver: så lang tid er der, før pointene bankes. */
+.combo-timer { display: block; width: clamp(140px, 16vw, 220px); height: 2px; margin-top: 6px; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.6); transform-origin: center; }
+.combo-note { min-height: 1.3em; margin-top: 2px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75); }
 
-.combo-meter { width: 100%; height: 8px; margin-top: 12px; background: rgba(0, 0, 0, 0.5);
-  transform: skewX(var(--slant)); overflow: hidden; }
-.combo-progress { display: block; height: 100%; background: var(--paint); transform-origin: left;
-  transition: transform 140ms linear; }
-.combo-timer { display: block; width: 62%; height: 2px; margin-top: 6px; background: var(--decal);
-  transform-origin: center; opacity: 0.85; }
-.combo-note { min-height: 1.3em; margin-top: 4px; font-size: 18px; font-style: italic; font-weight: 800;
-  font-stretch: 112%; }
+.combo:is([data-state='lost'], [data-state='banked']) .combo-mult { display: none; }
+.combo:is([data-state='lost'], [data-state='banked']) :is(.combo-bar, .combo-timer) { visibility: hidden; }
 
-.combo[data-state='lost'] .combo-sticker { background: var(--brake); color: #fff;
-  box-shadow: inset 0 0 0 3px var(--brake), inset 0 0 0 5px rgba(255, 255, 255, 0.85), var(--hard-shadow); }
-.combo[data-state='lost'] .combo-points { text-decoration: line-through 0.07em; }
+.combo[data-state='lost'] .combo-points { color: var(--hot); text-decoration: line-through 0.06em; }
 .combo[data-state='lost'] .combo-note { color: #fff; }
-.combo.flash[data-state='lost'] .combo-sticker { animation: sticker-fall 1.4s ease-in forwards; }
+.combo.flash[data-state='lost'] .combo-row { animation: combo-lost 1.4s ease-in forwards; }
 
-.combo[data-state='banked'] .combo-sticker { background: var(--paint);
-  box-shadow: inset 0 0 0 3px var(--paint), inset 0 0 0 5px rgba(21, 22, 26, 0.85), var(--hard-shadow); }
-.combo[data-state='banked'] .combo-note { color: var(--paint); }
-.combo.flash[data-state='banked'] .combo-sticker { animation: sticker-bank 1.7s ease-in forwards; }
-
-.combo:is([data-state='lost'], [data-state='banked']) :is(.combo-mult, .combo-meter, .combo-timer) {
-  visibility: hidden; }
+.combo[data-state='banked'] .combo-points { background: var(--heat); -webkit-background-clip: text; background-clip: text;
+  color: transparent; text-shadow: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+.combo[data-state='banked'] .combo-note { color: var(--heat-text); }
+.combo.flash[data-state='banked'] .combo-row { animation: combo-bank 1.7s ease-in forwards; }
 
 @keyframes mult-bump {
-  0% { transform: skewX(var(--slant)) rotate(7deg) scale(1.6); }
-  100% { transform: skewX(var(--slant)) rotate(7deg) scale(1); }
+  0% { transform: scale(1.5); box-shadow: 0 0 34px rgba(255, 170, 40, 0.95); }
+  100% { transform: scale(1); box-shadow: 0 6px 22px rgba(255, 120, 30, 0.45); }
 }
-@keyframes sticker-fall {
-  0% { transform: skewX(var(--slant)) rotate(-2deg); }
-  12% { transform: skewX(var(--slant)) rotate(3deg) translateX(6px); }
-  24% { transform: skewX(var(--slant)) rotate(-5deg) translateX(-4px); }
-  70% { transform: skewX(var(--slant)) rotate(-6deg) translateY(8px); opacity: 1; }
-  100% { transform: skewX(var(--slant)) rotate(-14deg) translateY(60px); opacity: 0; }
+@keyframes combo-lost {
+  0% { transform: translateX(0); }
+  8% { transform: translateX(-8px); }
+  16% { transform: translateX(7px); }
+  24% { transform: translateX(-5px); }
+  32% { transform: translateX(3px); }
+  40% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0; }
 }
-/* Pointene "klistres" over i pengene nederst til venstre. */
-@keyframes sticker-bank {
-  0% { transform: skewX(var(--slant)) rotate(-2deg) scale(1); }
-  12% { transform: skewX(var(--slant)) rotate(-2deg) scale(1.14); }
-  55% { transform: skewX(var(--slant)) rotate(-2deg) scale(1); opacity: 1; }
-  100% { transform: skewX(var(--slant)) rotate(-8deg) translate(-38vw, 72vh) scale(0.3); opacity: 0; }
+/* Pointene flyver ned i pengene nederst til venstre. */
+@keyframes combo-bank {
+  0% { transform: scale(1); }
+  12% { transform: scale(1.12); }
+  55% { transform: scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50vw + 120px), calc(100vh - 150px)) scale(0.3); opacity: 0; }
 }
 
-/* ---------- tricks ---------- */
+.tricks { display: flex; gap: 8px; }
+.trick { padding: 6px 12px; border-radius: 99px; background: var(--glass); border: 1px solid rgba(255, 178, 31, 0.6);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+  animation: chip-in 240ms cubic-bezier(0.2, 1.5, 0.4, 1), chip-out 350ms ease-in 1.85s forwards; }
+.trick-points { margin-left: 6px; color: var(--heat-text); font-weight: 800; }
 
-.tricks { position: absolute; top: calc(clamp(18px, 6vh, 64px) + clamp(100px, 13vw, 160px));
-  left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.trick { --r: -2deg; display: inline-flex; align-items: baseline; gap: 0.5em; padding: 4px 6px 3px 11px;
-  background: var(--decal); color: var(--ink); font-size: 17px; font-weight: 800; font-stretch: 112%;
-  transform: skewX(var(--slant)) rotate(var(--r)); box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.35); text-shadow: none;
-  animation: trick-slap 260ms cubic-bezier(0.2, 1.6, 0.4, 1), trick-out 350ms ease-in 1.85s forwards; }
-.trick-points { padding: 0 0.35em; background: var(--paint); font-weight: 900; }
+@keyframes chip-in { from { transform: translateY(-6px) scale(0.7); opacity: 0; } }
+@keyframes chip-out { to { transform: translateY(-6px); opacity: 0; } }
 
-@keyframes trick-slap {
-  0% { transform: skewX(var(--slant)) rotate(calc(var(--r) - 9deg)) scale(1.45); opacity: 0; }
-  100% { transform: skewX(var(--slant)) rotate(var(--r)) scale(1); opacity: 1; }
-}
-@keyframes trick-out { to { opacity: 0; transform: skewX(var(--slant)) rotate(var(--r)) translateY(-10px); } }
+/* ---------- penge og point, nederst til venstre ---------- */
 
-/* ---------- point og penge, nederst til venstre ---------- */
+.wallet { position: absolute; left: 30px; bottom: 28px; display: grid; justify-items: start; gap: 6px; }
+.wallet-money { padding: 8px 16px; border-radius: 14px; background: var(--glass); font-size: 26px; font-weight: 800;
+  line-height: 1.2; }
+.wallet-money::first-letter { color: var(--heat-text); }
+.wallet-total { padding-left: 4px; color: var(--dim); font-size: 13px; }
 
-.bank { position: absolute; left: 28px; bottom: 22px; }
-.bank-row { display: flex; gap: 0.6em; align-items: baseline; }
-.bank-label { color: var(--smoke); font-size: 13px; font-weight: 600; }
-.bank-total { font-size: 19px; font-weight: 800; font-stretch: 112%; }
-.bank-money { color: var(--paint); font-size: 36px; line-height: 1.05; font-style: italic; font-weight: 900;
-  font-stretch: 125%; text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.4); }
+/* ---------- omdrejninger, fart og gear, nederst i midten ---------- */
 
-/* ---------- fart, gear, omdrejninger, nederst til højre ---------- */
+.speedo { position: absolute; left: 50%; bottom: 0; width: 280px; height: 150px; transform: translateX(-50%); }
+.speedo-arc { position: absolute; left: 0; top: 0; overflow: visible; }
+.speedo-track, .speedo-fill { fill: none; stroke-width: 12; stroke-linecap: round; }
+.speedo-track { stroke: rgba(0, 0, 0, 0.45); }
+.speedo.redline .speedo-fill { stroke: var(--hot); }
+.speedo-read { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; }
+.speedo-kmh { display: block; font-size: 58px; font-weight: 800; line-height: 1; }
+.speedo-read small { display: block; color: var(--dim); font-size: 12px; }
+.speedo-gear { position: absolute; left: 50%; bottom: 94px; width: 32px; height: 32px; margin-left: -16px;
+  display: grid; place-items: center; box-sizing: border-box; border-radius: 10px; background: rgba(12, 12, 14, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.2); font-size: 18px; font-weight: 800; }
+.speedo.redline .speedo-gear { background: var(--hot); border-color: transparent; }
 
-.dash { position: absolute; right: 28px; bottom: 22px; display: grid; justify-items: end; gap: 8px; }
-.dash-kmh { font-size: 64px; line-height: 0.9; font-style: italic; font-weight: 900; font-stretch: 125%; }
-.dash-unit { margin-left: 0.35em; color: var(--smoke); font-size: 14px; font-weight: 700; }
-.dash-gearbox { display: flex; align-items: center; gap: 12px; }
-.dash-gear { display: grid; place-items: center; width: 34px; height: 32px; background: var(--decal);
-  color: var(--ink); font-size: 22px; font-weight: 900; font-stretch: 112%; transform: skewX(var(--slant));
-  text-shadow: none; }
-.dash-revs { position: relative; width: 190px; height: 10px; background: rgba(0, 0, 0, 0.5);
-  transform: skewX(var(--slant)); overflow: hidden; }
-.dash-revs-fill { display: block; height: 100%; background: var(--decal); transform-origin: left; }
-.dash-revs::after { content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(8, 9, 11, 0.8) 14px 16px); }
-.dash.redline .dash-revs-fill { background: var(--brake); }
-.dash.redline .dash-gear { background: var(--brake); color: #fff; }
-
-.fps { position: absolute; top: 10px; right: 14px; color: rgba(255, 255, 255, 0.5); font-size: 11px;
-  font-weight: 600; }
+.fps { position: absolute; top: 10px; right: 14px; color: rgba(255, 255, 255, 0.5); font-size: 11px; font-weight: 600; }
 
 /* ---------- pausemenu ---------- */
 
 .menu { position: fixed; inset: 0; display: flex; pointer-events: auto;
-  background: linear-gradient(90deg, rgba(8, 9, 11, 0.9) 0%, rgba(8, 9, 11, 0.7) 40%, rgba(8, 9, 11, 0) 78%); }
+  background: linear-gradient(90deg, rgba(6, 7, 9, 0.7) 0%, rgba(6, 7, 9, 0.35) 45%, rgba(6, 7, 9, 0) 80%); }
 .menu[hidden] { display: none; }
-.menu-panel { width: min(540px, 92vw); box-sizing: border-box; padding: 36px 40px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 24px; }
+.menu-panel { width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 48px); align-self: flex-start; box-sizing: border-box; margin: 24px; padding: 28px 32px;
+  overflow-y: auto; display: flex; flex-direction: column; gap: 22px; border-radius: 22px;
+  background: rgba(14, 15, 18, 0.72); border: 1px solid rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .menu-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.menu-title { margin: 0; padding: 0.04em 0.36em 0; background: var(--decal); color: var(--ink);
-  font-size: 52px; line-height: 1; font-weight: 900; font-stretch: 125%; transform: skewX(var(--slant)) rotate(-2deg);
-  box-shadow: var(--hard-shadow); }
-.menu-resume { padding: 10px 20px; border: 0; background: var(--paint); color: var(--ink); font: inherit;
-  font-size: 16px; font-weight: 800; transform: skewX(var(--slant)); cursor: pointer; box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.4); }
+.menu-title { margin: 0; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; }
+.menu-resume { padding: 10px 20px; border: 0; border-radius: 12px; background: var(--heat); color: var(--heat-ink);
+  font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 22px rgba(255, 120, 30, 0.35); }
 
 .menu-settings { display: grid; gap: 12px; }
-.menu-row { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 14px; }
-.menu-label { color: var(--smoke); font-size: 14px; font-weight: 600; }
+.menu-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 14px; }
+.menu-label { color: var(--dim); font-size: 14px; font-weight: 600; }
 .menu-seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.menu-option { padding: 7px 13px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07);
-  color: #fff; font: inherit; font-size: 14px; font-weight: 700; transform: skewX(var(--slant)); cursor: pointer; }
-.menu-option:hover { background: rgba(255, 255, 255, 0.16); }
-.menu-option[aria-pressed='true'] { border-color: var(--decal); background: var(--decal); color: var(--ink); }
-.menu :focus-visible { outline: 2px solid var(--paint); outline-offset: 3px; }
+.menu-option { padding: 7px 13px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.menu-option:hover { background: rgba(255, 255, 255, 0.14); }
+.menu-option[aria-pressed='true'] { border-color: transparent; background: var(--heat); color: var(--heat-ink); }
+.menu :focus-visible { outline: 2px solid var(--heat-text); outline-offset: 3px; }
 
 .menu-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin: 0; font-size: 13px; }
 .menu-key { display: flex; justify-content: space-between; gap: 12px; }
-.menu-key dt { color: var(--smoke); }
+.menu-key dt { color: var(--dim); }
 .menu-key dd { margin: 0; font-weight: 700; }
 .menu-credits { color: rgba(255, 255, 255, 0.5); font-size: 11px; line-height: 1.5; }
 .menu-credits p { margin: 0; }

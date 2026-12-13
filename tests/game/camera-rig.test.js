@@ -13,11 +13,11 @@ function fakeCamera() {
 }
 
 describe('chaseTarget', () => {
-  it('sits 6.5 m behind and 2.2 m above a parked car', () => {
+  it('sits 8.4 m behind and 2.6 m above a parked car (narrow lens, so the car is not bulged)', () => {
     const { position, lookAt } = chaseTarget({ x: 3, z: 5, yaw: 0 }, { x: 0, z: 0 }, 0);
     expect(position.z).toBeLessThan(5);
-    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(6.5, 9);
-    expect(position.y).toBeCloseTo(2.2, 9);
+    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(8.4, 9);
+    expect(position.y).toBeCloseTo(2.6, 9);
     expect(position.x).toBeCloseTo(3, 9);
     expect(lookAt.z).toBeGreaterThan(position.z);
   });
@@ -38,11 +38,11 @@ describe('chaseTarget', () => {
 });
 
 describe('fovForSpeed', () => {
-  it('goes from 60° at rest to 72° at 160 km/h and no further', () => {
-    expect(fovForSpeed(0)).toBe(60);
-    expect(fovForSpeed(80 / 3.6)).toBeCloseTo(66, 9);
-    expect(fovForSpeed(160 / 3.6)).toBe(72);
-    expect(fovForSpeed(300 / 3.6)).toBe(72);
+  it('goes from 48° at rest to 58° at 160 km/h and no further', () => {
+    expect(fovForSpeed(0)).toBe(48);
+    expect(fovForSpeed(80 / 3.6)).toBeCloseTo(53, 9);
+    expect(fovForSpeed(160 / 3.6)).toBe(58);
+    expect(fovForSpeed(300 / 3.6)).toBe(58);
   });
 });
 
@@ -52,11 +52,11 @@ describe('createCameraRig', () => {
     const rig = createCameraRig(cam);
     expect(rig.mode).toBe('chase');
     rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeCloseTo(-6.5, 9);
+    expect(cam.position.z).toBeCloseTo(-8.4, 9);
     rig.update(1 / 60, { x: 0, z: 10, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeGreaterThan(-6.5);
-    expect(cam.position.z).toBeLessThan(10 - 6.5);
-    expect(cam.fov).toBe(60);
+    expect(cam.position.z).toBeGreaterThan(-8.4);
+    expect(cam.position.z).toBeLessThan(10 - 8.4);
+    expect(cam.fov).toBe(48);
     expect(cam.updated).toBeGreaterThan(0);
   });
 
@@ -69,5 +69,13 @@ describe('createCameraRig', () => {
     expect(cam.position.y).toBeGreaterThan(0.8);
     expect(cam.look.z).toBeGreaterThan(cam.position.z + 5);
     expect(cam.look.x).toBeCloseTo(2, 9);
+  });
+
+  it('hood mode keeps a wider lens than the chase camera (60° at rest), for a sense of speed', () => {
+    const cam = fakeCamera();
+    const rig = createCameraRig(cam);
+    rig.mode = 'hood';
+    rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0, z: 0 }, 0);
+    expect(cam.fov).toBe(60);
   });
 });

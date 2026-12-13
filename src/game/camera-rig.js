@@ -2,12 +2,15 @@
 // Bruger kun kameraets position/lookAt/fov, så det kan testes uden three.js.
 
 const DEG = Math.PI / 180;
-const DISTANCE = 6.5;
-const HEIGHT = 2.2;
+// Smal linse langt væk: 60–72° på 6,5 m pustede bilens nære ende op ("deform" bil). 48° på 8,4 m
+// giver samme bilstørrelse på skærmen med naturlige proportioner.
+const DISTANCE = 8.4;
+const HEIGHT = 2.6;
 const LOOK_HEIGHT = 0.9;
 const DRIFT_FOLLOW = 0.5;          // hvor meget kameraet drejer med mod hastigheden (0 = heading, 1 = velocity)
 const MAX_DRIFT_FOLLOW_DEG = 80;   // spins svinger ikke kameraet rundt på siden
-const FOV_MIN = 60, FOV_MAX = 72, FOV_SPEED = 160 / 3.6;
+const FOV_MIN = 48, FOV_MAX = 58, FOV_SPEED = 160 / 3.6;
+const HOOD_EXTRA_FOV = 12;          // motorhjelmen ser ikke bilen, så den må gerne være vidvinkel
 const POS_RATE = 6, LOOK_RATE = 12; // fjeder-udglatning (1/s)
 const HOOD = { forward: 1.1, height: 1.08, look: 30 };
 
@@ -73,7 +76,7 @@ export function createCameraRig(camera) {
       fresh = false;
       camera.position.set(pos.x, pos.y, pos.z);
       camera.lookAt(look.x, look.y, look.z);
-      const fov = fovForSpeed(speed);
+      const fov = fovForSpeed(speed) + (rig.mode === 'hood' ? HOOD_EXTRA_FOV : 0);
       if (camera.fov !== fov) {
         camera.fov = fov;
         camera.updateProjectionMatrix();

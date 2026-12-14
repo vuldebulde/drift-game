@@ -1,10 +1,12 @@
-// Renderer + efterbehandling (GTAO, bloom, tone mapping) og kvalitetsniveauer.
+// Renderer + efterbehandling (GTAO, bloom, tone mapping, FXAA) og kvalitetsniveauer.
 // Overført fra grafiktesten (spike-showroom/scene.js), hvor valgene blev målt.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { renderSettings } from './quality.js';
 import { clampBloomInput } from './bloom-clamp.js';
 import { createOverlayPasses } from './overlay-pass.js';
@@ -63,6 +65,13 @@ export function createRenderer(parent) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  // Kantudjævning på det færdige billede (Fast og Low). Efter OutputPass, fordi FXAA skal se farverne,
+  // som de vises (tone mapping og sRGB). Composeren lader selv det sidste aktive trin tegne på skærmen,
+  // så OutputPass gør det igen, når FXAA er slået fra.
+  const fxaa = new ShaderPass(FXAAShader);
+  fxaa.enabled = false;
+  composer.addPass(fxaa);
+
   let level = 'high';
   /** Sætter et kvalitetsniveau og giver indstillingerne tilbage (skyggekortet er miljøets). */
   function applyQuality(levelKey) {
@@ -74,6 +83,8 @@ export function createRenderer(parent) {
     bloomScale = q.bloomScale;
     aoScale = q.aoScale;
     gtao.enabled = q.ao;     // AO tegner scenen en ekstra gang – slås fra på "Fast"
+    fxaa.enabled = q.fxaa;
+    fxaa.material.uniforms.resolution.value.set(1 / (w() * q.pixelRatio), 1 / (h() * q.pixelRatio));   // én pixel i billedet
     composer.setSize(w(), h());
     return q;
   }
@@ -86,7 +97,7 @@ export function createRenderer(parent) {
   });
 
   return {
-    renderer, composer, gtao, bloom, scene, camera, applyQuality,
+    renderer, composer, gtao, bloom, fxaa, scene, camera, applyQuality,
     overlay: { layer: overlay.layer, sceneDepth: overlay.sceneDepth },
     render: () => composer.render(),
   };

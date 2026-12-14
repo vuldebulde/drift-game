@@ -48,3 +48,7 @@ Low-grafikken (plan 2a) er udgivet, men vennerne tester først senere. Brugeren 
 - Loftet 0,8 mio. pixels og gulvet 50 %: et skøn indtil vennernes fps-tal kommer. De er én linje i `quality.js`.
 - Fast får også FXAA. Gevinsten er lille, men prisen er ét billigt trin, og Fast er niveauet for ældre bærbare.
 - Low's forklaring i menuen ("softer picture") står, fordi billedet stadig er blødere end på High.
+
+## Ændret efter gennemgangen (2026-12-14)
+
+Tallene under "Tilgange" gik ud fra, at spillet fylder hele skærmen. Vennerne spiller i en Chrome-fane, og på en 1366×768-Chromebook giver hylden, fanerne og adresselinjen et vindue på ca. 1366×640. Her gav loftet på 0,8 mio. pixels 95 % opløsning: 60 % flere pixels end den gamle Low og 90 % af den fravalgte C. Brugeren valgte derfor **0,6 mio. pixels**: 82 % i en fane, 75 % i fuld skærm (samme belastning som den gamle Low) og 53 % på en 1080p-skærm. Loftet hæves, hvis vennernes fps-tal viser luft.

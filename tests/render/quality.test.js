@@ -64,13 +64,14 @@ describe('Low', () => {
     expect(renderSettings('low', 1, { width: 1366, height: 768 })).toMatchObject({ samples: 0, ao: false, bloom: false, shadowMapSize: 1024, skyK: 1 });
   });
 
-  it('keeps Low under 0.8 million pixels: sharper on a small Chromebook screen, lighter on a big one', () => {
-    expect(renderSettings('low', 1, { width: 1366, height: 768 }).pixelRatio).toBe(0.87);
-    expect(renderSettings('low', 1, { width: 1920, height: 1080 }).pixelRatio).toBe(0.62);
-    expect(renderSettings('low', 2, { width: 1440, height: 900 }).pixelRatio).toBe(0.78);
-    for (const [w, h, dpr] of [[1366, 768, 1], [1920, 1080, 1], [1440, 900, 2], [1280, 720, 1.25]]) {
+  it('keeps Low under 0.6 million pixels: in a Chrome tab on a small Chromebook a bit sharper than before, lighter on a big screen', () => {
+    expect(renderSettings('low', 1, { width: 1366, height: 640 }).pixelRatio).toBe(0.82);    // 1366×768 med hylde, faner og adresselinje
+    expect(renderSettings('low', 1, { width: 1366, height: 768 }).pixelRatio).toBe(0.75);    // samme skærm i fuld skærm: som den gamle Low
+    expect(renderSettings('low', 1, { width: 1920, height: 1080 }).pixelRatio).toBe(0.53);
+    expect(renderSettings('low', 2, { width: 1440, height: 900 }).pixelRatio).toBe(0.68);
+    for (const [w, h, dpr] of [[1366, 640, 1], [1366, 768, 1], [1920, 1080, 1], [1440, 900, 2], [1280, 720, 1.25]]) {
       const r = renderSettings('low', dpr, { width: w, height: h }).pixelRatio;
-      expect(w * h * r * r).toBeLessThanOrEqual(0.8e6);
+      expect(w * h * r * r).toBeLessThanOrEqual(0.6e6);
     }
   });
 

@@ -16,6 +16,8 @@ import { createScorer, BANK_AFTER } from './game/scoring.js';
 import { loadSave, saveGame } from './game/save.js';
 import { createHud } from './ui/hud.js';
 import { createPauseMenu } from './ui/pause-menu.js';
+import { createTireFx } from './fx/tire-fx.js';
+import { excludeFromAO } from './render/ao-exclude.js';
 
 const app = document.getElementById('app');
 const hud = document.getElementById('hud');
@@ -58,6 +60,8 @@ const vehicle = createVehicle(P, spawn);
 const stepper = createFixedStepper({ hz: 120, maxSteps: 8 });
 const input = createInput(window, { steerRate: P.steering.keyboardRate, centerRate: P.steering.centerRate });
 const rig = createCameraRig(gfx.camera);
+const tireFx = createTireFx(gfx.scene, P, { camera: gfx.camera, ambient: environment.ambient });
+excludeFromAO(gfx.gtao, tireFx.meshes);   // røg og spor må ikke kaste AO-skygger
 const prev = copyPose(vehicle.state, createPose());
 const curr = copyPose(vehicle.state, createPose());
 const ctl = {
@@ -166,6 +170,7 @@ gfx.renderer.setAnimationLoop(() => {
     const s = vehicle.state;
     const pose = { x: car.root.position.x, z: car.root.position.z, yaw: car.root.rotation.y };
     rig.update(frameDt, pose, { x: s.vx, z: s.vz }, s.speed);
+    tireFx.update(Math.min(frameDt, 0.1), pose, s);   // efter kameraet: røgen vendes og sorteres mod det
     environment.followTarget(pose.x, pose.z);
   }
 
@@ -192,4 +197,4 @@ gfx.renderer.setAnimationLoop(() => {
 });
 
 // Til test/udvikling
-window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save, hud: hudView };
+window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save, hud: hudView, tireFx };

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { analyseHDR } from './hdr-analysis.js';
+import { analyseHDR, skyProbe } from './hdr-analysis.js';
 
 const HDRI = `${import.meta.env.BASE_URL}assets/hdri/`;
 
@@ -26,6 +26,8 @@ const DEFAULT_BLOOM_THRESHOLD = 1.5;   // samme som i renderer.js
 const SHADOW_HALF = 25;         // skyggekameraet dækker ±25 m omkring bilen
 const SHADOW_MAP = 2048;
 const SUN_DISTANCE = 90;
+const GROUND_ALBEDO = 0.12;     // asfalt – hvor meget himmellys jorden kaster op under røgen
+const STUDIO_RADIANCE = 0.6;    // studiets rum er jævnt gråt lys (afstemt efter øjemål)
 
 /**
  * ctx: { renderer, scene, bloom, track } – track er gruppen fra buildTrack (lamper og våd asfalt).
@@ -55,6 +57,9 @@ export function createEnvironment(ctx) {
   let request = 0;
   const sunDir = new THREE.Vector3(0.3, 1, 0.4).normalize();
   const center = new THREE.Vector3();
+  // Himlens lys som SH-koefficienter (allerede ganget med himlens styrke) – til billigt belyste effekter.
+  // Samme array-objekt hele tiden, så et materiale kan holde fast i det som uniform.
+  const ambient = Array.from({ length: 9 }, () => new THREE.Vector3());
 
   async function load(key) {
     if (cache[key]) return cache[key];
@@ -63,7 +68,8 @@ export function createEnvironment(ctx) {
     if (cfg.studio) {
       const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       const bg = new THREE.Color(0x15171a);
-      result = { env, background: bg, horizon: bg, sunDir: new THREE.Vector3(0.3, 1, 0.4).normalize() };
+      const probe = Array.from({ length: 9 }, (_, i) => (i === 0 ? [1, 1, 1].map(v => v * STUDIO_RADIANCE * 3.5449) : [0, 0, 0]));
+      result = { env, background: bg, horizon: bg, sunDir: new THREE.Vector3(0.3, 1, 0.4).normalize(), probe };
     } else {
       const tex = await hdrLoader.loadAsync(HDRI + cfg.file);
       tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -72,6 +78,7 @@ export function createEnvironment(ctx) {
         env: tex, background: tex,
         horizon: new THREE.Color(a.horizon.r, a.horizon.g, a.horizon.b),
         sunDir: new THREE.Vector3(a.sunDir.x, a.sunDir.y, a.sunDir.z),
+        probe: skyProbe(tex.image, { groundAlbedo: GROUND_ALBEDO }),
       };
     }
     return (cache[key] = result);
@@ -107,6 +114,7 @@ export function createEnvironment(ctx) {
 
     scene.environment = e.env;
     scene.environmentIntensity = cfg.envIntensity * cfg.sky;
+    e.probe.forEach((c, i) => ambient[i].set(c[0], c[1], c[2]).multiplyScalar(scene.environmentIntensity));
     scene.background = e.background;
     scene.backgroundIntensity = cfg.sky;
     scene.backgroundBlurriness = 0;
@@ -134,6 +142,7 @@ export function createEnvironment(ctx) {
     set,
     setWet(value) { wet = !!value; applyWet(); },
     followTarget(x, z) { center.set(x, 0, z); placeSun(); },
+    ambient,
     get current() { return current; },
     get wet() { return wet; },
     sun,

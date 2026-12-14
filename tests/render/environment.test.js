@@ -73,7 +73,7 @@ describe('shadowTexel', () => {
 
 // Miljøet med falske dele: ingen WebGL, og himlene "hentes" som små billeder, så vi kan se, hvilke filer der bedes om.
 // floatLinear: kan grafikkortet filtrere float32-teksturer (OES_texture_float_linear)? Mange Mali-Chromebooks kan ikke.
-function fakeEnvironment(skyK, { floatLinear = true } = {}) {
+function fakeEnvironment(skyK, { floatLinear = true, failures = 0 } = {}) {
   const urls = [];
   const bloom = { enabled: true, strength: 0, threshold: 0 };
   const scene = new THREE.Scene();
@@ -81,7 +81,11 @@ function fakeEnvironment(skyK, { floatLinear = true } = {}) {
   const env = createEnvironment({
     renderer: { toneMappingExposure: 1, extensions: { has: name => name !== 'OES_texture_float_linear' || floatLinear } },
     scene, bloom, skyK,
-    loadSky: async url => { urls.push(url.split('/').pop()); return sky(); },
+    loadSky: async url => {
+      urls.push(url.split('/').pop());
+      if (failures-- > 0) throw new Error('offline');   // så mange hentninger fejler først
+      return sky();
+    },
   });
   return { env, urls, bloom, scene };
 }
@@ -96,6 +100,29 @@ describe('createEnvironment: sky size', () => {
     await env.set('day');                           // men det næste tidspunkt hentes i Low's størrelse
     expect(urls.at(-1)).toBe('kloofendal_48d_partly_cloudy_puresky_1k.hdr');
     expect(env.skyFile).toBe('kloofendal_48d_partly_cloudy_puresky_1k.hdr');
+  });
+});
+
+describe('createEnvironment: glow and fetching', () => {
+  it('turns the glow off on Low straight away, before the first sky has arrived', () => {
+    const { env, bloom } = fakeEnvironment(() => 1);
+    env.setBloomAllowed(false);
+    expect(bloom.enabled).toBe(false);
+  });
+
+  it('fetches a sky once when it is asked for again before it has arrived', async () => {
+    const { env, urls } = fakeEnvironment(() => 4);
+    await Promise.all([env.set('day'), env.set('sunset'), env.set('day')]);
+    expect(urls.filter(u => u.startsWith('kloofendal'))).toHaveLength(1);
+    expect(env.current).toBe('day');                // det sidste valg vinder stadig
+  });
+
+  it('tries a sky again after it failed to load', async () => {
+    const { env, urls } = fakeEnvironment(() => 1, { failures: 1 });
+    await expect(env.set('sunset')).rejects.toThrow('offline');
+    await env.set('sunset');
+    expect(urls).toHaveLength(2);
+    expect(env.current).toBe('sunset');
   });
 });
 

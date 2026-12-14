@@ -117,11 +117,20 @@ export function createEnvironment(ctx) {
   const ambient = Array.from({ length: 9 }, () => new THREE.Vector3());
 
   // Cachen har filnavnet som nøgle, så et skift tilbage til en himmel, der allerede er hentet, er gratis.
-  async function load(key) {
+  // Den gemmer løftet, ikke kun den færdige himmel: to hurtige skift til samme himmel deler én hentning.
+  // En hentning, der fejler, fjernes igen, så næste forsøg prøver forfra.
+  function load(key) {
     const cfg = TIMES[key];
     const file = cfg.studio ? null : pickSkyFile(cfg.files, skyK());
     const id = file ?? 'studio';
-    if (cache[id]) return cache[id];
+    cache[id] ??= build(cfg, file).catch(err => {
+      delete cache[id];
+      throw err;
+    });
+    return cache[id];
+  }
+
+  async function build(cfg, file) {
     let result;
     if (cfg.studio) {
       const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -142,7 +151,7 @@ export function createEnvironment(ctx) {
         file,
       };
     }
-    return (cache[id] = result);
+    return result;
   }
 
   // Solen og skyggekameraet står i samme retning, men centreret på bilen.
@@ -207,7 +216,8 @@ export function createEnvironment(ctx) {
     setShadowMapSize(size) { resizeShadowMap(sun.shadow, size); placeSun(); },
     setBloomAllowed(allowed) {
       bloomAllowed = !!allowed;
-      if (bloom && current) bloom.enabled = bloomOn(TIMES[current], bloomAllowed);
+      // Også før første himmel: ellers gløder Low, mens himlen hentes (og hele tiden, hvis den fejler).
+      if (bloom) bloom.enabled = current ? bloomOn(TIMES[current], bloomAllowed) : bloomAllowed;
     },
     get skyFile() { return skyFile; },
     ambient,

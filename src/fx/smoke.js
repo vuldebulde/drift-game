@@ -17,6 +17,7 @@ const SPREAD = 0.6;          // m/s tilfældig sidefart
 const GROUND_RATIO = 0.42;   // midten holdes mindst 0,42 × diameter over jorden (ingen hård kant i asfalten)
 const NEAR_FADE = [0.8, 3.3]; // m fra kameraet: puffer helt tæt på forsvinder blødt
 const ALBEDO = 0.85;         // dækrøg er næsten hvid
+const SOFT_DISTANCE = 0.5;   // m – en puf falmer ud over den sidste halve meter foran asfalt eller bil
 
 // Lyset regnes i pufferns fire hjørner (ikke i hver pixel): røg har ingen skarpe detaljer, og røg dækker
 // store dele af skærmen i mange lag – lys pr. pixel kostede ~39 ms pr. billede i Retina, dette næsten intet.
@@ -30,6 +31,10 @@ uniform vec3 uSky[ 9 ];
 varying vec3 vLight;
 varying float vAlpha;
 varying vec2 vUv;
+#ifdef SOFT_PARTICLES
+varying float vViewZ;
+varying vec2 vProj;
+#endif
 
 // Lys trænger lidt om på bagsiden af en puf (wrap), og røg mellem kameraet og en lyskilde
 // lyser op (fremadspredning) – derfor gløder røgen i modlys.
@@ -71,6 +76,10 @@ void main() {
   #endif
   vLight = irradiance * RECIPROCAL_PI * tint;     // hvid Lambert-flade, som three's egne materialer
   gl_Position = projectionMatrix * mvPosition;
+  #ifdef SOFT_PARTICLES
+  vViewZ = mvPosition.z;
+  vProj = vec2( projectionMatrix[ 2 ][ 2 ], projectionMatrix[ 3 ][ 2 ] );
+  #endif
   #include <fog_vertex>
 }
 `;
@@ -83,9 +92,21 @@ uniform float uAlbedo;
 varying vec3 vLight;
 varying float vAlpha;
 varying vec2 vUv;
+#ifdef SOFT_PARTICLES
+uniform sampler2D tSceneDepth;
+varying float vViewZ;
+varying vec2 vProj;
+#endif
 
 void main() {
   float a = texture2D( alphaMap, vUv ).g * vAlpha;
+  #ifdef SOFT_PARTICLES
+  // Scenens dybde i netop denne pixel, regnet tilbage til meter foran kameraet (projektionen baglæns).
+  // Ligger asfalt eller bil foran pufferen, er den skjult; lige bag pufferen falmer den blødt ud.
+  float ndc = texelFetch( tSceneDepth, ivec2( gl_FragCoord.xy ), 0 ).x * 2.0 - 1.0;
+  float sceneZ = vProj.y / ( -ndc - vProj.x );
+  a *= clamp( ( vViewZ - sceneZ ) / ${SOFT_DISTANCE.toFixed(2)}, 0.0, 1.0 );
+  #endif
   if ( a < 0.004 ) discard;
   gl_FragColor = vec4( vLight * uAlbedo, a );
   #include <tonemapping_fragment>
@@ -141,10 +162,13 @@ function makePuffGeometry() {
 /**
  * Røg i `scene`. emit(x, y, z, vx, vz, mængde) – mængde er antal puffer (brøker afrundes tilfældigt),
  * update(dt) flytter, sorterer og tegner. `camera` bruges til at vende og sortere pufferne.
+ * `overlay` ({ layer, sceneDepth } fra createOverlayPasses): røgen tegnes efter AO og laver selv en
+ * blød dybdetest mod scenens dybde. Uden overlay tegnes den med scenen og den almindelige dybdetest.
  */
 export function createSmoke(scene, {
   maxParticles = 600, camera = null, random = Math.random,
   ambient = Array.from({ length: 9 }, () => new THREE.Vector3()),
+  overlay = null,
 } = {}) {
   const max = maxParticles;
   // Partiklernes tilstand (struktur af arrays – ingen objekter pr. puf).
@@ -170,12 +194,18 @@ export function createSmoke(scene, {
   });
   material.uniforms.alphaMap.value = makePuffTexture();
   material.uniforms.uSky.value = ambient;   // samme array som lysmiljøets – følger med, når tidspunktet skifter
+  if (overlay) {
+    material.uniforms.tSceneDepth = overlay.sceneDepth;   // samme objekt – peger på dette billedes dybde
+    material.defines = { SOFT_PARTICLES: '' };
+    material.depthTest = false;                           // dybdetesten sker i shaderen
+  }
 
   const mesh = new THREE.InstancedMesh(geometry, material, max);
   mesh.name = 'TireSmoke';
   mesh.count = 0;
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;                  // efter dæksporene
+  if (overlay) mesh.layers.set(overlay.layer);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.setColorAt(0, new THREE.Color(1, 1, 1));
   mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);

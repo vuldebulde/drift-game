@@ -13,11 +13,11 @@ const CARRY = 0.35;          // røgen får en del af bilens fart med
 /**
  * def: bilens fysik-data (hjulplacering). update(dt, pose, state) hvert billede, hvor pose er den viste
  * placering { x, z, yaw } og state er fysikkens tilstand (fart og hjul). `ambient` er himlens lys
- * (lysmiljøets SH-koefficienter), som røgen belyses med.
+ * (lysmiljøets SH-koefficienter), som røgen belyses med. `overlay` sendes videre til røgen (se smoke.js).
  */
-export function createTireFx(scene, def, { camera = null, random = Math.random, ambient } = {}) {
+export function createTireFx(scene, def, { camera = null, random = Math.random, ambient, overlay = null } = {}) {
   const skid = createSkidmarks(scene, { maxSegments: 4000 });
-  const smoke = createSmoke(scene, { maxParticles: 600, camera, random, ambient });
+  const smoke = createSmoke(scene, { maxParticles: 600, camera, random, ambient, overlay });
 
   // Hjulenes placering fra tyngdepunktet: x frem, y venstre (samme som fysikken).
   const a = def.frontAxleToCg, b = def.wheelbase - a;

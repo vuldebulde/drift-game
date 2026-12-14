@@ -62,8 +62,8 @@ const vehicle = createVehicle(P, spawn);
 const stepper = createFixedStepper({ hz: 120, maxSteps: 8 });
 const input = createInput(window, { steerRate: P.steering.keyboardRate, centerRate: P.steering.centerRate });
 const rig = createCameraRig(gfx.camera);
-const tireFx = createTireFx(gfx.scene, P, { camera: gfx.camera, ambient: environment.ambient });
-excludeFromAO(gfx.gtao, tireFx.meshes);   // røg og spor må ikke kaste AO-skygger
+const tireFx = createTireFx(gfx.scene, P, { camera: gfx.camera, ambient: environment.ambient, overlay: gfx.overlay });
+excludeFromAO(gfx.gtao, tireFx.meshes);   // sporene må ikke kaste AO-skygger (røgen er i overlay-laget, AO ser den ikke)
 const prev = copyPose(vehicle.state, createPose());
 const curr = copyPose(vehicle.state, createPose());
 const ctl = {

@@ -96,4 +96,21 @@ describe('createSmoke', () => {
     const y = new THREE.Vector3().setFromMatrixPosition(m).y;
     expect(y).toBeGreaterThanOrEqual(0.4 * scaleOf(mesh, 0));
   });
+  it('is drawn in the overlay layer after AO and does its own soft depth test there', () => {
+    const scene = new THREE.Scene();
+    const sceneDepth = { value: null };
+    createSmoke(scene, { overlay: { layer: 1, sceneDepth } });
+    const mesh = scene.children.find(o => o.isInstancedMesh);
+    expect(mesh.layers.mask).toBe(1 << 1);
+    expect(mesh.material.depthTest).toBe(false);
+    expect(mesh.material.uniforms.tSceneDepth).toBe(sceneDepth);   // samme objekt: følger med hvert billede
+    expect(mesh.material.defines).toHaveProperty('SOFT_PARTICLES');
+  });
+
+  it('uses the normal depth test when there is no overlay', () => {
+    const { mesh } = setup();
+    expect(mesh.layers.mask).toBe(1);
+    expect(mesh.material.depthTest).toBe(true);
+    expect(mesh.material.defines ?? {}).not.toHaveProperty('SOFT_PARTICLES');
+  });
 });

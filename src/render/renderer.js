@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { renderSettings } from './quality.js';
 import { clampBloomInput } from './bloom-clamp.js';
+import { createOverlayPasses } from './overlay-pass.js';
 
 /** Wrapper en pass' setSize, så den kører i en brøkdel af opløsningen. */
 function scaleSetSize(pass, getScale) {
@@ -32,11 +33,14 @@ export function createRenderer(parent) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, w() / h(), 0.1, 3000);
 
+  // Dybden gemmes som tekstur (begge composer-buffere får sin egen), så røgen kan læse den efter AO.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(
     w() * renderer.getPixelRatio(), h() * renderer.getPixelRatio(),
-    { type: THREE.HalfFloatType, samples: 4 },
+    { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) },
   ));
   composer.addPass(new RenderPass(scene, camera));
+  const overlay = createOverlayPasses(scene, camera);
+  composer.addPass(overlay.tap);
 
   // Ambient occlusion: gør hulrum mørkere (hjulkasser, kabine, under bilen).
   // HDRI-lyset har ingen skygger i sig selv – det er det, AO kompenserer for.
@@ -47,6 +51,7 @@ export function createRenderer(parent) {
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
   scaleSetSize(gtao, () => aoScale);
   composer.addPass(gtao);
+  composer.addPass(overlay.overlay);   // røgen – oven på AO, før glød og tone mapping
 
   // Glød er sløret alligevel, så den kan beregnes i lavere opløsning uden synlig forskel
   let bloomScale = 0.5;
@@ -76,6 +81,7 @@ export function createRenderer(parent) {
 
   return {
     renderer, composer, gtao, bloom, scene, camera, applyQuality,
+    overlay: { layer: overlay.layer, sceneDepth: overlay.sceneDepth },
     render: () => composer.render(),
   };
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
+import { readFileSync } from 'node:fs';
+import { decodeWav } from '../../scripts/engine-sound/wav.js';
 
 function numbersIn(value, path = 'physics', out = []) {
   if (typeof value === 'number') out.push([path, value]);
@@ -79,5 +81,34 @@ describe('SUPRA_A80', () => {
     expect(SUPRA_A80.model.wheelParts.tire).toBe('rubber.002');
     expect(SUPRA_A80.model.paint.material).toBe('carpaint');
     expect(SUPRA_A80.model.paint.colors.length).toBeGreaterThanOrEqual(5);
+  });
+
+  describe('recorded engine', () => {
+    const sound = SUPRA_A80.engineSound;
+    const on = sound.loops.filter(l => l.load === 'on'), off = sound.loops.filter(l => l.load === 'off');
+
+    it('credits the recording, which is free to use (CC0)', () => {
+      expect(sound.url).toMatch(/assets\/sounds\/supra-a80\/engine\.wav$/);
+      expect(sound.credit).toMatch(/editboy23.*CC0/);
+    });
+
+    it('has loops with and without throttle, each a real stretch of the file', () => {
+      expect(on.length).toBeGreaterThanOrEqual(4);
+      expect(off.length).toBeGreaterThanOrEqual(3);
+      for (const l of sound.loops) expect(l.end - l.start).toBeGreaterThan(0.15);
+    });
+
+    it('covers the rev range, so redline needs at most 15 % pitch-up and idle hits the half-speed floor', () => {
+      const top = Math.max(...on.map(l => l.rpm)), low = Math.min(...on.map(l => l.rpm));
+      expect(top * 1.15).toBeGreaterThanOrEqual(p.engine.redlineRpm);
+      expect(low).toBeLessThanOrEqual(2 * p.engine.idleRpm * 1.5);
+      expect(Math.max(...off.map(l => l.rpm)) * 1.15).toBeGreaterThanOrEqual(p.engine.redlineRpm);
+    });
+
+    it('ships a sound file that holds every loop', () => {
+      const wav = decodeWav(readFileSync(new URL('../../public/assets/sounds/supra-a80/engine.wav', import.meta.url)));
+      const seconds = wav.channels[0].length / wav.sampleRate;
+      expect(Math.max(...sound.loops.map(l => l.end))).toBeLessThanOrEqual(seconds + 1e-6);
+    });
   });
 });

@@ -1,17 +1,22 @@
-// Motorlyd og dækhvin, lavet i koden med Web Audio (ingen lydfiler).
+// Motorlyd og dækhvin med Web Audio.
 //
-// Motor: en 4-cylindret tænder 2 gange pr. omgang, så grundtonen er rpm/60 · 2. To savtakkede toner
-// (grundtone + oktav) og en firkant en oktav under giver den ru, brummende klang; et lavpasfilter åbner
-// med gassen (motoren "åbner op" under belastning), og lidt støj giver indsugning/udstødning.
+// Motor (optaget): bilens engineSound peger på én WAV med løkker optaget ved faste omdrejninger, med og uden
+// gas (bygget af scripts/engine-sound). Alle løkker spiller hele tiden; engineMix bestemmer hver løkkes
+// styrke og hastighed ud fra omdrejninger og gas. Filen hentes straks, men afkodes først ved start().
+// Motor (syntese, reserve): bruges, når bilen ikke har en optagelse, eller den ikke kan hentes. En 4-cylindret
+// tænder 2 gange pr. omgang, så grundtonen er rpm/60 · 2; savtak + oktav + firkant under, et lavpasfilter, der
+// åbner med gassen, og lidt støj.
 // Dækhvin: hvid støj gennem et smalt båndpasfilter omkring 1,1 kHz, styrke efter hvor meget dækkene glider.
 //
 // Browseren tillader først lyd efter et tastetryk eller klik – derfor oprettes intet, før start() kaldes.
 // Alle ændringer glider (setTargetAtTime), så lyden aldrig klikker.
+import { engineMix, engineLevel } from './engine-mix.js';
 
 const VOLUME = 0.5;
 const FREQ_TC = 0.02;        // s – tonehøjden følger omdrejningerne næsten med det samme
 const GAIN_TC = 0.05;        // s – styrker glider lidt
 const SQUEAL_HZ = 1100;
+const RECORDED_LEVEL = 0.8;  // optagelsens styrke ved fuld gas på toppen (løkkerne er normaliseret til -1 dBFS)
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -23,49 +28,107 @@ function noiseBuffer(ctx, seconds = 2) {
   return buffer;
 }
 
+// ---- Syntese-motoren (reserve) ----
+function buildSynthEngine(ctx, out, noise) {
+  const lowpass = ctx.createBiquadFilter();
+  lowpass.type = 'lowpass';
+  lowpass.Q.value = 0.9;
+  const engine = ctx.createGain();
+  engine.gain.value = 0;
+  lowpass.connect(engine).connect(out);
+
+  const osc = (type, level) => {
+    const o = ctx.createOscillator();
+    o.type = type;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    o.connect(g).connect(lowpass);
+    o.start();
+    return o;
+  };
+  const fundamental = osc('sawtooth', 0.5);
+  const octave = osc('sawtooth', 0.16);
+  const sub = osc('square', 0.22);
+
+  const breath = ctx.createBufferSource();             // indsugning/udstødning
+  breath.buffer = noise;
+  breath.loop = true;
+  const breathGain = ctx.createGain();
+  breathGain.gain.value = 0;
+  breath.connect(breathGain).connect(lowpass);
+  breath.start();
+
+  return ({ rpm, throttle }) => {
+    const t = ctx.currentTime;
+    const f0 = Math.max(0, rpm) / 60 * 2;
+    const load = clamp01(throttle);
+    fundamental.frequency.setTargetAtTime(f0, t, FREQ_TC);
+    octave.frequency.setTargetAtTime(f0 * 2, t, FREQ_TC);
+    sub.frequency.setTargetAtTime(f0 / 2, t, FREQ_TC);
+    lowpass.frequency.setTargetAtTime(Math.min(12000, 200 + f0 * (1.5 + 8 * load)), t, FREQ_TC);
+    engine.gain.setTargetAtTime(0.22 + 0.3 * load, t, GAIN_TC);
+    breathGain.gain.setTargetAtTime(0.04 + 0.1 * load, t, GAIN_TC);
+  };
+}
+
+// ---- Den optagne motor: én kilde pr. løkke, alle i gang hele tiden ----
+function buildRecordedEngine(ctx, out, buffer, loops) {
+  const bus = ctx.createGain();
+  bus.gain.value = RECORDED_LEVEL;
+  bus.connect(out);
+  const voices = loops.map(loop => {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = loop.start;
+    src.loopEnd = loop.end;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(gain).connect(bus);
+    src.start(0, loop.start);
+    return { src, gain };
+  });
+  return ({ rpm, throttle }) => {
+    const t = ctx.currentTime;
+    bus.gain.setTargetAtTime(RECORDED_LEVEL * engineLevel(Math.max(0, rpm), throttle, loops), t, GAIN_TC);
+    engineMix(Math.max(0, rpm), throttle, loops).forEach((m, i) => {
+      voices[i].src.playbackRate.setTargetAtTime(m.rate, t, FREQ_TC);
+      voices[i].gain.gain.setTargetAtTime(m.gain, t, GAIN_TC);
+    });
+  };
+}
+
 /**
  * update({ rpm, throttle, tireSlip, speed }) hvert billede (no-op før start). setMuted gemmes også før start,
  * så lyd slået fra i menuen forbliver slået fra, når spillet starter lyden.
+ * engineSound = { url, loops: [{ rpm, load: 'on'|'off', start, end }] } eller null (syntese).
  */
-export function createAudio({ AudioContextCtor = globalThis.AudioContext ?? globalThis.webkitAudioContext } = {}) {
+export function createAudio({
+  AudioContextCtor = globalThis.AudioContext ?? globalThis.webkitAudioContext,
+  engineSound = null,
+  fetchImpl = globalThis.fetch?.bind(globalThis),
+  warn = (...args) => console.warn(...args),
+} = {}) {
   let ctx = null;
   let muted = false;
   let nodes = null;
+  let engine = null;            // (drive) => void, når motoren er bygget
+  let lastDrive = null;
+
+  // Hentes straks (det kræver ingen tilladelse), så filen som regel er klar, når spilleren trykker første gang.
+  const recording = engineSound && typeof fetchImpl === 'function'
+    ? fetchImpl(engineSound.url).then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    : null;
+  recording?.catch(() => {});   // fejlen håndteres i start(); undgå "unhandled rejection" før da
 
   function build() {
     const master = ctx.createGain();
     master.gain.setValueAtTime(0, ctx.currentTime);
     master.connect(ctx.destination);
     const noise = noiseBuffer(ctx);
-
-    // ---- Motor ----
-    const lowpass = ctx.createBiquadFilter();          // først oprettet: motorens filter
-    lowpass.type = 'lowpass';
-    lowpass.Q.value = 0.9;
-    const engine = ctx.createGain();
-    engine.gain.value = 0;
-    lowpass.connect(engine).connect(master);
-
-    const osc = (type, level) => {
-      const o = ctx.createOscillator();
-      o.type = type;
-      const g = ctx.createGain();
-      g.gain.value = level;
-      o.connect(g).connect(lowpass);
-      o.start();
-      return o;
-    };
-    const fundamental = osc('sawtooth', 0.5);
-    const octave = osc('sawtooth', 0.16);
-    const sub = osc('square', 0.22);
-
-    const breath = ctx.createBufferSource();           // indsugning/udstødning
-    breath.buffer = noise;
-    breath.loop = true;
-    const breathGain = ctx.createGain();
-    breathGain.gain.value = 0;
-    breath.connect(breathGain).connect(lowpass);
-    breath.start();
 
     // ---- Dækhvin ----
     const hiss = ctx.createBufferSource();
@@ -81,7 +144,26 @@ export function createAudio({ AudioContextCtor = globalThis.AudioContext ?? glob
     hiss.connect(band).connect(squeal).connect(master);
     hiss.start();
 
-    return { master, lowpass, engine, fundamental, octave, sub, breathGain, band, squeal };
+    return { master, noise, band, squeal };
+  }
+
+  function useEngine(fn) {
+    engine = fn;
+    if (lastDrive) engine(lastDrive);                  // start på de omdrejninger, bilen allerede har
+  }
+
+  function buildEngine() {
+    if (!recording) {
+      useEngine(buildSynthEngine(ctx, nodes.master, nodes.noise));
+      return;
+    }
+    recording
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => useEngine(buildRecordedEngine(ctx, nodes.master, buffer, engineSound.loops)))
+      .catch(err => {
+        warn(`Motorlyden kunne ikke indlæses (${engineSound.url}) – bruger syntese i stedet:`, err?.message ?? err);
+        useEngine(buildSynthEngine(ctx, nodes.master, nodes.noise));
+      });
   }
 
   function applyMute() {
@@ -100,22 +182,18 @@ export function createAudio({ AudioContextCtor = globalThis.AudioContext ?? glob
         return;
       }
       nodes = build();
+      buildEngine();
       applyMute();                                      // blødt op fra 0 (eller forbliv 0)
       ctx.resume?.();
     },
 
-    update({ rpm, throttle, tireSlip, speed }) {
+    update(drive) {
       if (!nodes) return;
-      const t = ctx.currentTime;
-      const f0 = Math.max(0, rpm) / 60 * 2;
-      const load = clamp01(throttle);
-      nodes.fundamental.frequency.setTargetAtTime(f0, t, FREQ_TC);
-      nodes.octave.frequency.setTargetAtTime(f0 * 2, t, FREQ_TC);
-      nodes.sub.frequency.setTargetAtTime(f0 / 2, t, FREQ_TC);
-      nodes.lowpass.frequency.setTargetAtTime(Math.min(12000, 200 + f0 * (1.5 + 8 * load)), t, FREQ_TC);
-      nodes.engine.gain.setTargetAtTime(0.22 + 0.3 * load, t, GAIN_TC);
-      nodes.breathGain.gain.setTargetAtTime(0.04 + 0.1 * load, t, GAIN_TC);
+      lastDrive = drive;
+      engine?.(drive);
 
+      const { tireSlip, speed } = drive;
+      const t = ctx.currentTime;
       const slip = clamp01(tireSlip);
       const rolling = clamp01(speed / 3);               // et dæk, der står stille, hviner ikke
       nodes.squeal.gain.setTargetAtTime(0.35 * Math.pow(slip, 1.5) * rolling, t, GAIN_TC);

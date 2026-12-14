@@ -83,7 +83,8 @@ let fps = 60;
 
 // Lyd: browseren tillader den først efter et tastetryk/klik. Den er slukket, når lyd er slået fra,
 // menuen er åben eller fanen er skjult (så står spil-løkken stille, men lyden ville ellers brumme videre).
-const audio = createAudio();
+// Bilens optagne motor hentes straks; uden optagelse (eller hvis den ikke kan hentes) bruges syntesen.
+const audio = createAudio({ engineSound: CAR.engineSound ?? null });
 input.onFirstInteraction(() => audio.start());
 let audioMuted = null;
 function syncSound() {
@@ -116,6 +117,7 @@ loadCarModel(CAR, gfx).then(model => {
     onClose: () => quality.reset(performance.now()),
     credits: [
       `Car: ${CAR.credit}`,
+      ...(CAR.engineSound ? [`Engine sound: ${CAR.engineSound.credit}`] : []),
       'Skies and asphalt: Poly Haven (CC0)',
       'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
     ],

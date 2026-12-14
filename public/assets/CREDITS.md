@@ -35,6 +35,17 @@ står præget i dæksidens normal map (Pirelli P Zero), er varemærker og ikke o
 spillet er privat. Baglygte-teksturen er et skærmbillede af en farvepalet med et logo i hjørnet; den del af
 billedet bruges ikke af modellen.
 
+## Lyd – `sounds/`
+
+| Fil | Kilde | Licens |
+|-----|-------|--------|
+| `supra-a80/engine.wav` | "Import car revs on Chassis Dyno with Turbo" af editboy23 – https://freesound.org/s/496171/ | CC0 – https://creativecommons.org/publicdomain/zero/1.0/ |
+
+Motorlyden er en Toyota Supra med turbo på rullebænk. Filen i spillet er ikke optagelsen selv, men 17 korte
+løkker skåret af den: hvert stykke er rettet ud til en fast tonehøjde (fast omdrejningstal), skåret til et
+helt antal motorcykler og lavet om til mono. Værktøjet og opskriften ligger i `scripts/engine-sound/`.
+CC0 kræver ingen kreditering, men den står her og i spillets credits alligevel.
+
 ## Skrifttyper – `fonts/`
 
 | Fil | Kilde | Licens |

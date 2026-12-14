@@ -10,6 +10,8 @@
 // der hører til hjulene, så split-wheels.js kan dele dem op. Akselafstanden i modellen er 7,958 enheder,
 // så skala 0,3204 giver de rigtige 2,55 m (og længden bliver 4,55 m, højden 1,27 m).
 
+import engineLoops from './sounds/supra-a80-engine.json';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const SUPRA_A80 = {
@@ -17,6 +19,13 @@ export const SUPRA_A80 = {
   name: 'Toyota Supra (A80)',
   brand: 'Toyota',
   credit: '"Toyota Supra (A80) 1993" by Lexyc16 (CC BY-NC 4.0)',   // vises i spillet: engelsk
+
+  // Motorlyden: løkker skåret af en rigtig Supra på rullebænk (scripts/engine-sound/supra-a80.config.js).
+  engineSound: {
+    url: `${BASE}assets/sounds/supra-a80/engine.wav`,
+    credit: '"Import car revs on Chassis Dyno with Turbo" by editboy23 (CC0)',
+    loops: engineLoops.loops,
+  },
 
   model: {
     url: `${BASE}assets/cars/supra-a80/supra-a80.glb`,

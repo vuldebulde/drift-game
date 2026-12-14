@@ -29,12 +29,36 @@ function fakeAudio() {
     createOscillator() { return this.node('osc', { type: 'sine', frequency: param(440), detune: param(0) }); }
     createGain() { return this.node('gain', { gain: param(1) }); }
     createBiquadFilter() { return this.node('filter', { type: 'lowpass', frequency: param(350), Q: param(1) }); }
-    createBufferSource() { return this.node('source', { buffer: null, loop: false, playbackRate: param(1) }); }
+    createBufferSource() {
+      return this.node('source', { buffer: null, loop: false, loopStart: 0, loopEnd: 0, playbackRate: param(1), start(when = 0, offset = 0) { this.started = true; this.offset = offset; } });
+    }
     createBuffer(ch, length) { const data = new Float32Array(length); return { length, getChannelData: () => data }; }
     resume() { this.state = 'running'; return Promise.resolve(); }
+    decodeAudioData(bytes) { made.decoded.push(bytes); return Promise.resolve({ kind: 'decoded', from: bytes }); }
   }
+  made.decoded = [];
   return { made, Ctor: FakeContext };
 }
+// Falsk fetch: husker hvad der blev hentet; fail = true giver en netværksfejl, status = 404 et svar uden ok
+function fakeFetch({ fail = false, status = 200 } = {}) {
+  const calls = [];
+  const fetchImpl = url => {
+    calls.push(url);
+    if (fail) return Promise.reject(new Error('offline'));
+    return Promise.resolve({ ok: status === 200, status, arrayBuffer: () => Promise.resolve({ bytesOf: url }) });
+  };
+  return { calls, fetchImpl };
+}
+const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)); };
+const SOUND = {
+  url: '/assets/sounds/test/engine.wav',
+  loops: [
+    { rpm: 3000, load: 'on', start: 0, end: 0.5 },
+    { rpm: 6000, load: 'on', start: 0.5, end: 0.9 },
+    { rpm: 4000, load: 'off', start: 0.9, end: 1.2 },
+  ],
+};
+const loopSources = ctx => ctx.nodes.filter(n => n.kind === 'source' && n.buffer?.kind === 'decoded');
 const master = ctx => ctx.nodes.find(n => n.kind === 'gain' && n.outputs.includes(ctx.destination));
 const engineOsc = ctx => ctx.nodes.filter(n => n.kind === 'osc' && n.type === 'sawtooth');
 const squealGain = ctx => {
@@ -118,3 +142,91 @@ describe('createAudio', () => {
     expect(audio.started).toBe(false);
   });
 });
+
+describe('createAudio with a recorded engine', () => {
+  it('fetches the recording right away, but decodes it only after start()', async () => {
+    const { made, Ctor } = fakeAudio();
+    const { calls, fetchImpl } = fakeFetch();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl });
+    expect(calls).toEqual([SOUND.url]);
+    await flush();
+    expect(made.decoded).toHaveLength(0);
+    audio.start();
+    await flush();
+    expect(made.decoded).toEqual([{ bytesOf: SOUND.url }]);
+  });
+
+  it('plays every loop on repeat from its own stretch of the file, and no synthesized engine', async () => {
+    const { made, Ctor } = fakeAudio();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl: fakeFetch().fetchImpl });
+    audio.start();
+    await flush();
+    const sources = loopSources(made.ctx);
+    expect(sources).toHaveLength(3);
+    sources.forEach((src, i) => {
+      expect(src.loop).toBe(true);
+      expect(src.loopStart).toBe(SOUND.loops[i].start);
+      expect(src.loopEnd).toBe(SOUND.loops[i].end);
+      expect(src.started).toBe(true);
+      expect(src.offset).toBe(SOUND.loops[i].start);
+    });
+    expect(engineOsc(made.ctx)).toHaveLength(0);
+  });
+
+  it('follows rpm and throttle with each loop\'s speed and volume', async () => {
+    const { made, Ctor } = fakeAudio();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl: fakeFetch().fetchImpl });
+    audio.start();
+    await flush();
+    const [on3000, on6000, off4000] = loopSources(made.ctx);
+    const gain = src => src.outputs[0].gain.target;
+    audio.update({ ...drive, rpm: 6000, throttle: 1 });
+    expect(on6000.playbackRate.target).toBe(1);
+    expect(on3000.playbackRate.target).toBe(2);
+    expect(gain(on6000)).toBeGreaterThan(0);
+    expect(gain(on3000)).toBe(0);
+    expect(gain(off4000)).toBe(0);
+    audio.update({ ...drive, rpm: 4000, throttle: 0 });
+    expect(off4000.playbackRate.target).toBe(1);
+    expect(gain(off4000)).toBeGreaterThan(0);
+    expect(gain(on6000)).toBe(0);
+  });
+
+  it('is quieter idling off the throttle than pulling hard at high rpm', async () => {
+    const { made, Ctor } = fakeAudio();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl: fakeFetch().fetchImpl });
+    audio.start();
+    await flush();
+    const bus = loopSources(made.ctx)[0].outputs[0].outputs[0];
+    audio.update({ ...drive, rpm: 800, throttle: 0 });
+    const idle = bus.gain.target;
+    audio.update({ ...drive, rpm: 6000, throttle: 1 });
+    expect(bus.gain.target).toBeGreaterThan(idle * 2.5);
+  });
+
+  it('starts the loops at the rpm the car already has when the recording finishes decoding', async () => {
+    const { made, Ctor } = fakeAudio();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl: fakeFetch().fetchImpl });
+    audio.start();
+    expect(() => audio.update({ ...drive, rpm: 6000, throttle: 1, tireSlip: 1 })).not.toThrow();
+    expect(squealGain(made.ctx).gain.target).toBeGreaterThan(0);   // dækkene hviner, mens motoren indlæses
+    await flush();
+    const [, on6000] = loopSources(made.ctx);
+    expect(on6000.playbackRate.target).toBe(1);
+    expect(on6000.outputs[0].gain.target).toBeGreaterThan(0);
+  });
+
+  it.each([['the network fails', { fail: true }], ['the file is missing', { status: 404 }]])(
+    'falls back to the synthesized engine when %s',
+    async (_, opts) => {
+      const { made, Ctor } = fakeAudio();
+      const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl: fakeFetch(opts).fetchImpl, warn: () => {} });
+      audio.start();
+      await flush();
+      expect(loopSources(made.ctx)).toHaveLength(0);
+      audio.update({ ...drive, rpm: 6000 });
+      expect(engineOsc(made.ctx).map(o => o.frequency.target)).toContain(200);
+    },
+  );
+});
+

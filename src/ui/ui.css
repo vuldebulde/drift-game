@@ -132,14 +132,17 @@ canvas { display: block; }
   border: 1px solid rgba(255, 255, 255, 0.2); font-size: 18px; font-weight: 800; }
 .speedo.redline .speedo-gear { background: var(--hot); border-color: transparent; }
 
-.fps { position: absolute; top: 10px; right: 14px; color: rgba(255, 255, 255, 0.5); font-size: 11px; font-weight: 600; }
+/* I en mørk boks, så den kan aflæses mod lyse himle (solnedgang er standard) */
+.fps { position: absolute; top: 10px; right: 14px; padding: 4px 9px; border-radius: 8px; background: var(--glass);
+  color: rgba(255, 255, 255, 0.85); font-size: 12px; font-weight: 600; }
 
 /* ---------- pausemenu ---------- */
 
 .menu { position: fixed; inset: 0; display: flex; pointer-events: auto;
   background: linear-gradient(90deg, rgba(6, 7, 9, 0.7) 0%, rgba(6, 7, 9, 0.35) 45%, rgba(6, 7, 9, 0) 80%); }
 .menu[hidden] { display: none; }
-.menu-panel { width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 48px); align-self: flex-start; box-sizing: border-box; margin: 24px; padding: 28px 32px;
+.menu-panel { width: min(600px, calc(100vw - 48px));   /* 600: alle seks Graphics-knapper på én linje */
+  max-height: calc(100vh - 48px); align-self: flex-start; box-sizing: border-box; margin: 24px; padding: 28px 32px;
   overflow-y: auto; display: flex; flex-direction: column; gap: 22px; border-radius: 22px;
   background: rgba(14, 15, 18, 0.72); border: 1px solid rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }

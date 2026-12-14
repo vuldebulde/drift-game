@@ -1,6 +1,6 @@
 # Del 1: Kørsel og drift (design)
 
-*Dato: 2026-12-11 · Status: til godkendelse*
+*Dato: 2026-12-11 · Status: færdig 2026-12-14 (justeret efter to prøvekørsler, se sidste afsnit)*
 
 ## 1. Hvad og hvorfor
 
@@ -164,3 +164,14 @@ Spillet bygges i fem dele, én ad gangen: **1. Kørsel og drift** → 2. Tuning 
   - **Long Drift**: en lang drift uden pause – bonussen vokser, jo længere den holdes.
   - **Wall Tap**: at røre autoværnet let med bagenden under drift – mere ved større vinkel. Et hårdt stød taber stadig combo'en.
 - De præcise tal er builderens valg og justeres ved prøvekørslen.
+
+## Ændring 2026-12-14 (prøvekørsler)
+
+Det, brugerens to prøvekørsler ændrede i forhold til dokumentet ovenfor:
+
+- **Bilen:** man kører en **Toyota Supra (A80)** med en rigtig model fra Sketchfab (CC BY-NC, med kredit). Konceptbilen ligger tilbage som reserve. Supraens fysik følger den japanske RZ (1.510 kg, 280 PS).
+- **Drift-hjælp på Høj:** at holde W alene må ikke køre driften for evigt. Hjælpen skærer gassen ved meget stor vinkel, til man letter, så gassen skal doseres.
+- **Autoværn:** et let snit sletter ikke combo'en, og et godt wall tap giver point. Kun et hårdt stød taber combo'en.
+- **Røg:** tegnes oven på ambient occlusion, så den ikke bliver grumset foran bilen.
+- **Motorlyd:** rigtig optagelse i stedet for lyd lavet i koden: løkker skåret af en Supra på rullebænk (Freesound, CC0), blandet efter omdrejninger og gas. Hver bil skal senere have sin egen lyd efter motortype og turbo eller kompressor (hører til garage og tuning).
+- **Grafik:** kantudjævning (MSAA) på alle niveauer, også på Retina, for runde kanter så pixelerede ud. Nyt niveau **Ultra**, kun valgt manuelt, til en stærkere computer: supersampling 1,5×, større skyggekort og skarpere AO. Det koster billeder pr. sekund (cirka 25–30 fps på MacBook'en). Auto og Høj holder 60 fps.

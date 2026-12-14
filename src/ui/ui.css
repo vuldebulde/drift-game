@@ -103,6 +103,12 @@ canvas { display: block; }
 @keyframes chip-in { from { transform: translateY(-6px) scale(0.7); opacity: 0; } }
 @keyframes chip-out { to { transform: translateY(-6px); opacity: 0; } }
 
+/* ---------- fejl, spilleren skal handle på (fx bilen kunne ikke hentes) ---------- */
+
+.hud-error { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: min(90vw, 460px);
+  padding: 18px 24px; border-radius: 14px; background: var(--glass); border: 1px solid var(--hot);
+  font-size: 18px; font-weight: 700; line-height: 1.4; text-align: center; }
+
 /* ---------- penge og point, nederst til venstre ---------- */
 
 .wallet { position: absolute; left: 30px; bottom: 28px; display: grid; justify-items: start; gap: 6px; }

@@ -91,6 +91,7 @@ export function createHud(root, { now = () => performance.now() } = {}) {
   };
   const text = (key, e, value) => put(key, value, v => { e.textContent = v; });
 
+  let error = null;           // fejlboksen laves først, når der er en fejl at vise
   let lastWrite = -Infinity;
   let flash = null;          // { state: 'lost' | 'banked', points, until }
   let bumpPending = false;
@@ -129,6 +130,15 @@ export function createHud(root, { now = () => performance.now() } = {}) {
       put('revs', revs, v => arcFill.setAttribute('stroke-dasharray', `${v} ${ARC_LEN + 20}`));
       put('redline', view.rpmFrac > REDLINE, v => dash.classList.toggle('redline', v));
       text('fps', fps, `${Math.round(view.fps)} fps, ${view.qualityName}`);
+    },
+
+    /** Viser et problem, spilleren selv skal gøre noget ved (fx genindlæse siden). Erstatter en tidligere besked. */
+    showError(message) {
+      if (!error) {
+        error = el('div', 'hud-error', 'error', hud);
+        error.setAttribute('role', 'alert');
+      }
+      error.textContent = message;
     },
 
     /** Hændelser fra scoreren: trick, bank, lost, multiplier. */

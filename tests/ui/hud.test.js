@@ -141,6 +141,22 @@ describe('createHud: dashboard', () => {
   });
 });
 
+describe('createHud: errors', () => {
+  it('shows a problem the player must act on, readable by screen readers', () => {
+    expect($('error')).toBe(null);
+    hud.showError('The car could not be loaded. Reload the page to try again.');
+    expect($('error').textContent).toBe('The car could not be loaded. Reload the page to try again.');
+    expect($('error').getAttribute('role')).toBe('alert');
+  });
+
+  it('replaces the message instead of stacking boxes', () => {
+    hud.showError('First');
+    hud.showError('Second');
+    expect(root.querySelectorAll('[data-hud="error"]').length).toBe(1);
+    expect($('error').textContent).toBe('Second');
+  });
+});
+
 describe('createPauseMenu', () => {
   const settings = { assist: 'high', gearbox: 'auto', quality: 'auto', time: 'sunset', wet: false, sound: true, paint: null };
   let changes, menu;

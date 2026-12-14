@@ -30,10 +30,33 @@ describe('chaseTarget', () => {
     expect(camYaw).toBeLessThan(29);
   });
 
+  it('stays straight behind the car when reversing – no side view', () => {
+    for (const drift of [180, -180, 175, -175]) {
+      const { position } = chaseTarget({ x: 0, z: 0, yaw: 0 }, { x: 0, z: -5 }, drift);
+      expect(Math.abs(Math.atan2(-position.x, -position.z) / RAD)).toBeLessThan(3);
+    }
+  });
+
+  it('does not jump when the slide angle wraps from +180° to −180° in a spin', () => {
+    const pose = { x: 0, z: 0, yaw: 0 }, vel = { x: 0, z: -5 };
+    const a = chaseTarget(pose, vel, 179.5).position, b = chaseTarget(pose, vel, -179.5).position;
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.2);
+  });
+
   it('does not swing round to the side when the car spins', () => {
     const { position } = chaseTarget({ x: 0, z: 0, yaw: 0 }, { x: 0, z: -5 }, 180);
     const camYaw = Math.abs(Math.atan2(-position.x, -position.z) / RAD);
     expect(camYaw).toBeLessThan(45);
+  });
+});
+
+describe('createCameraRig when reversing', () => {
+  it('keeps the camera behind the car, also with a hint of sideways speed', () => {
+    const cam = fakeCamera();
+    const rig = createCameraRig(cam);
+    rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0.05, z: -8 }, 8);
+    expect(Math.abs(cam.position.x)).toBeLessThan(0.5);
+    expect(cam.position.z).toBeCloseTo(-8.4, 1);
   });
 });
 

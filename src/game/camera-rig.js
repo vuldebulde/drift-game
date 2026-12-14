@@ -9,6 +9,8 @@ const HEIGHT = 2.6;
 const LOOK_HEIGHT = 0.9;
 const DRIFT_FOLLOW = 0.5;          // hvor meget kameraet drejer med mod hastigheden (0 = heading, 1 = velocity)
 const MAX_DRIFT_FOLLOW_DEG = 80;   // spins svinger ikke kameraet rundt på siden
+// Over 90° kører bilen mere baglæns end sidelæns: drejet aftager mod 0 ved 180°, så kameraet står bag
+// bilen, når man bakker, og ikke springer fra side til side, når vinklen skifter fra +180° til −180°.
 const FOV_MIN = 48, FOV_MAX = 58, FOV_SPEED = 160 / 3.6;
 const HOOD_EXTRA_FOV = 12;          // motorhjelmen ser ikke bilen, så den må gerne være vidvinkel
 const POS_RATE = 6, LOOK_RATE = 12; // fjeder-udglatning (1/s)
@@ -22,7 +24,8 @@ export function fovForSpeed(speed) {
 
 /** Hvor kameraet vil være bag bilen. driftAngle i grader (positiv = glider mod venstre). */
 export function chaseTarget(carPose, velocity, driftAngle) {
-  const follow = clamp(driftAngle, -MAX_DRIFT_FOLLOW_DEG, MAX_DRIFT_FOLLOW_DEG) * DRIFT_FOLLOW * DEG;
+  const backwards = clamp((180 - Math.abs(driftAngle)) / 90, 0, 1);
+  const follow = clamp(driftAngle, -MAX_DRIFT_FOLLOW_DEG, MAX_DRIFT_FOLLOW_DEG) * backwards * DRIFT_FOLLOW * DEG;
   const yaw = carPose.yaw + follow;
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   return {

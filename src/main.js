@@ -130,6 +130,10 @@ loadCarModel(CAR, gfx).then(model => {
   window.__game.car = model;
   window.__game.menu = menu;
   quality.reset(performance.now());
+}).catch(err => {
+  // Uden bil er der intet at køre – sig det i stedet for at vise en tom bane uden forklaring.
+  console.error('Bilen kunne ikke indlæses:', err);
+  hudView.showError('The car could not be loaded. Reload the page to try again.');
 });
 
 function resetCar() {

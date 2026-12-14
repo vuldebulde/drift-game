@@ -17,6 +17,8 @@ import { loadSave, saveGame } from './game/save.js';
 import { createHud } from './ui/hud.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createTireFx } from './fx/tire-fx.js';
+import { skidIntensity } from './fx/skidmarks.js';
+import { createAudio } from './audio/audio.js';
 import { excludeFromAO } from './render/ao-exclude.js';
 
 const app = document.getElementById('app');
@@ -77,6 +79,18 @@ let car = null;
 let menu = null;                        // pausemenuen laves, når bilen (og dens lakvarianter) er indlæst
 let fps = 60;
 
+// Lyd: browseren tillader den først efter et tastetryk/klik. Den er slukket, når lyd er slået fra,
+// menuen er åben eller fanen er skjult (så står spil-løkken stille, men lyden ville ellers brumme videre).
+const audio = createAudio();
+input.onFirstInteraction(() => audio.start());
+let audioMuted = null;
+function syncSound() {
+  const mute = !save.settings.sound || (menu?.isOpen ?? false) || document.hidden;
+  if (mute !== audioMuted) { audioMuted = mute; audio.setMuted(mute); }
+}
+document.addEventListener('visibilitychange', syncSound);
+syncSound();
+
 /** Pausemenuen ændrer en indstilling: gør den til virkelighed med det samme og gem den. */
 function applySetting(change) {
   Object.assign(save.settings, change);
@@ -85,7 +99,8 @@ function applySetting(change) {
   if ('time' in change) setTime(change.time);
   if ('wet' in change) environment.setWet(change.wet);
   if ('paint' in change && car) car.setPaint(change.paint);
-  persist();                            // 'assist' læses hvert fysiktrin, 'sound' bruges af lyden (Opgave 12)
+  if ('sound' in change) syncSound();
+  persist();                            // 'assist' læses hvert fysiktrin
 }
 
 loadCarModel(CAR_CONCEPT, gfx).then(model => {
@@ -129,6 +144,7 @@ gfx.renderer.setAnimationLoop(() => {
     input.releaseAll();                   // ingen taster "hænger", når spillet fortsætter
   }
   const paused = menu?.isOpen ?? false;
+  syncSound();
 
   if (car && !paused) {
     if (c.reset) resetCar();
@@ -171,6 +187,9 @@ gfx.renderer.setAnimationLoop(() => {
     const pose = { x: car.root.position.x, z: car.root.position.z, yaw: car.root.rotation.y };
     rig.update(frameDt, pose, { x: s.vx, z: s.vz }, s.speed);
     tireFx.update(Math.min(frameDt, 0.1), pose, s);   // efter kameraet: røgen vendes og sorteres mod det
+    let tireSlip = 0;
+    for (let i = 0; i < 4; i++) tireSlip = Math.max(tireSlip, skidIntensity(s.wheels[i]));
+    audio.update({ rpm: s.rpm, throttle: c.throttle, tireSlip, speed: s.speed });
     environment.followTarget(pose.x, pose.z);
   }
 
@@ -197,4 +216,4 @@ gfx.renderer.setAnimationLoop(() => {
 });
 
 // Til test/udvikling
-window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save, hud: hudView, tireFx };
+window.__game = { gfx, quality, environment, track, vehicle, input, rig, scorer, save, hud: hudView, tireFx, audio };

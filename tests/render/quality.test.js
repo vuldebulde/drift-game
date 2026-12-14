@@ -26,21 +26,25 @@ function runPattern(auto, start, ms, pattern) {
 describe('QUALITY_LEVELS', () => {
   it('has the measured settings from the graphics test', () => {
     expect(QUALITY_LEVELS.high).toMatchObject({ dpr: 2, samples: 4, bloomScale: 0.5, ao: true, aoScale: 0.5 });
-    expect(QUALITY_LEVELS.normal).toMatchObject({ dpr: 1.5, samples: 2, bloomScale: 0.5, ao: true, aoScale: 0.5 });
-    expect(QUALITY_LEVELS.fast).toMatchObject({ dpr: 1, samples: 2, bloomScale: 0.25, ao: false });
+    expect(QUALITY_LEVELS.normal).toMatchObject({ dpr: 2, samples: 2, bloomScale: 0.5, ao: true, aoScale: 0.5 });
+    expect(QUALITY_LEVELS.fast).toMatchObject({ dpr: 1.5, samples: 2, bloomScale: 0.25, ao: false });
   });
 });
 
 describe('renderSettings', () => {
-  it('renders Retina screens at full pixel ratio without MSAA (4x MSAA there gave 35 fps in full screen)', () => {
-    expect(renderSettings('high', 2)).toMatchObject({ pixelRatio: 2, samples: 0, ao: true });
-    expect(renderSettings('normal', 2)).toMatchObject({ pixelRatio: 1.5, samples: 0, ao: true });
+  it('smooths edges with MSAA on Retina screens too (without it round edges look jagged)', () => {
+    expect(renderSettings('high', 2)).toMatchObject({ pixelRatio: 2, samples: 4, ao: true });
+    expect(renderSettings('normal', 2)).toMatchObject({ pixelRatio: 2, samples: 2, ao: true });
+  });
+
+  it('gives up effects before resolution: only Fast renders below full Retina, and never at 1x there', () => {
+    expect(renderSettings('fast', 2)).toMatchObject({ pixelRatio: 1.5, samples: 2, ao: false });
   });
 
   it('keeps MSAA on ordinary (1x) screens, where it is cheap and needed', () => {
     expect(renderSettings('high', 1)).toMatchObject({ pixelRatio: 1, samples: 4 });
     expect(renderSettings('normal', 1)).toMatchObject({ pixelRatio: 1, samples: 2 });
-    expect(renderSettings('fast', 2)).toMatchObject({ pixelRatio: 1, samples: 2, ao: false });
+    expect(renderSettings('fast', 1)).toMatchObject({ pixelRatio: 1, samples: 2, ao: false });
   });
 
   it('each level is no heavier than the one above it', () => {

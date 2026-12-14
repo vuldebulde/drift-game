@@ -32,22 +32,19 @@ function setup() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x88aacc);
   const camera = new THREE.PerspectiveCamera();
-  const passes = createOverlayPasses(scene, camera);
-  return { scene, camera, passes, renderer: fakeRenderer(), A: target(), B: target() };
+  const sceneDepth = { value: new THREE.DepthTexture(4, 4) };   // scenens dybde ligger i scene-passets egen buffer
+  const passes = createOverlayPasses(scene, camera, { sceneDepth });
+  return { scene, camera, passes, sceneDepth, renderer: fakeRenderer(), A: target(), B: target() };
 }
 
 describe('createOverlayPasses', () => {
-  it('exposes the scene depth of the buffer the scene was just drawn into', () => {
-    const { passes, renderer, A, B } = setup();
-    passes.tap.render(renderer, B, A);
-    expect(passes.sceneDepth.value).toBe(A.depthTexture);
-    passes.tap.render(renderer, A, B);
-    expect(passes.sceneDepth.value).toBe(B.depthTexture);
+  it('shares the scene depth it was given with the overlay materials', () => {
+    const { passes, sceneDepth } = setup();
+    expect(passes.sceneDepth).toBe(sceneDepth);
   });
 
   it('draws only the overlay layer, then gives the camera its layers back', () => {
     const { camera, passes, renderer, A, B } = setup();
-    passes.tap.render(renderer, B, A);
     passes.overlay.render(renderer, A, B);           // AO har flyttet billedet til B
     const draw = renderer.calls.at(-1);
     expect(draw.cameraMask).toBe(1 << OVERLAY_LAYER);
@@ -57,7 +54,6 @@ describe('createOverlayPasses', () => {
   it('draws on top of the finished picture: no clearing, no sky, no new shadow maps', () => {
     const { scene, passes, renderer, A, B } = setup();
     const sky = scene.background;
-    passes.tap.render(renderer, B, A);
     passes.overlay.render(renderer, A, B);
     const draw = renderer.calls.at(-1);
     expect(draw).toMatchObject({ autoClear: false, shadowAuto: false, background: null, matrixAuto: false });
@@ -74,30 +70,20 @@ describe('createOverlayPasses', () => {
     const lamps = new THREE.Group();
     lamps.add(lamp);
     scene.add(sun, lamps);
-    passes.tap.render(renderer, B, A);
     passes.overlay.render(renderer, A, B);
     expect(sun.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
     expect(lamp.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
     expect(sun.layers.isEnabled(0)).toBe(true);      // stadig med i den almindelige scene
   });
 
-  it('draws straight into the picture when an earlier pass already moved it off the depth buffer', () => {
+  it('draws straight into the picture it is given, also when no pass came between (AO off)', () => {
+    // dybden ligger i scene-passets egen buffer, så røgen kan aldrig læse og tegne i den samme
     const { scene, passes, renderer, A, B } = setup();
-    passes.tap.render(renderer, B, A);               // scenen tegnet i A (dybden er A's)
-    passes.overlay.render(renderer, A, B);           // AO har lagt billedet i B
-    expect(renderer.calls).toHaveLength(1);
-    expect(renderer.calls[0]).toMatchObject({ target: B, scene });
-    expect(passes.overlay.needsSwap).toBe(false);
-  });
-
-  it('copies the picture to the other buffer first when it still sits on the depth buffer (AO off)', () => {
-    const { scene, passes, renderer, A, B } = setup();
-    passes.tap.render(renderer, B, A);
-    passes.overlay.render(renderer, B, A);           // ingen pass imellem: billedet er stadig i A
+    passes.overlay.render(renderer, A, B);
+    passes.overlay.render(renderer, B, A);
     expect(renderer.calls).toHaveLength(2);
-    expect(renderer.calls[0].target).toBe(B);        // kopien
-    expect(renderer.calls[0].scene).not.toBe(scene);
-    expect(renderer.calls[1]).toMatchObject({ target: B, scene });
-    expect(passes.overlay.needsSwap).toBe(true);
+    expect(renderer.calls[0]).toMatchObject({ target: B, scene });
+    expect(renderer.calls[1]).toMatchObject({ target: A, scene });
+    expect(passes.overlay.needsSwap).toBe(false);
   });
 });

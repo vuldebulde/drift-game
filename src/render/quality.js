@@ -1,25 +1,23 @@
 // Kvalitetsniveauer og "Auto": ren logik uden three.js, så den kan testes.
-// Tallene er målt i grafiktesten (spike-showroom) på Apple M5 i Retina-opløsning.
+// Målt på Apple M5 ved brugerens skærm (2880×1640 tegnet, efter opvarmning): uden MSAA 6,5 ms,
+// 2× 8,5 ms, 4× 10,7 ms pr. billede. Uden MSAA så runde kanter takkede ud, også på Retina.
+// Niveauerne giver først effekter og kantudjævning op; opløsningen går kun ned på Fast.
 
 export const QUALITY_LEVELS = {
   high:   { name: 'High',   dpr: 2,   samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
-  normal: { name: 'Normal', dpr: 1.5, samples: 2, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
-  fast:   { name: 'Fast',   dpr: 1,   samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5 },
+  normal: { name: 'Normal', dpr: 2,   samples: 2, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
+  fast:   { name: 'Fast',   dpr: 1.5, samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5 },
 };
 
 const ORDER = ['high', 'normal', 'fast'];
 
-/**
- * Hvad et niveau betyder på en given skærm. MSAA bruges kun ved 1× opløsning: på Retina er
- * pixlerne så små, at kanterne ser glatte ud uden, og 4× MSAA i fuld Retina-skærm gav 35 fps
- * i stedet for 60 (målt på M5, 3456×2234).
- */
+/** Hvad et niveau betyder på en given skærm: aldrig flere pixels end skærmen har, MSAA altid. */
 export function renderSettings(levelKey, deviceDpr) {
   const q = QUALITY_LEVELS[levelKey];
   const pixelRatio = Math.min(deviceDpr, q.dpr);
   return {
     pixelRatio,
-    samples: pixelRatio > 1 ? 0 : q.samples,
+    samples: q.samples,
     bloomScale: q.bloomScale,
     ao: q.ao,
     aoScale: q.aoScale,

@@ -2,13 +2,13 @@
 // Overført fra grafiktesten (spike-showroom/scene.js), hvor valgene blev målt.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { renderSettings } from './quality.js';
 import { clampBloomInput } from './bloom-clamp.js';
 import { createOverlayPasses } from './overlay-pass.js';
+import { createScenePass } from './scene-pass.js';
 
 /** Wrapper en pass' setSize, så den kører i en brøkdel af opløsningen. */
 function scaleSetSize(pass, getScale) {
@@ -22,7 +22,7 @@ export function createRenderer(parent) {
   const w = () => window.innerWidth;
   const h = () => window.innerHeight;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: false }); // MSAA sker i composerens render target
+  const renderer = new THREE.WebGLRenderer({ antialias: false }); // MSAA sker i scene-passets egen buffer
   renderer.setPixelRatio(Math.min(deviceDpr, 2));
   renderer.setSize(w(), h());
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -33,14 +33,15 @@ export function createRenderer(parent) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, w() / h(), 0.1, 3000);
 
-  // Dybden gemmes som tekstur (begge composer-buffere får sin egen), så røgen kan læse den efter AO.
+  // Composerens egne buffere er almindelige HDR-billeder uden MSAA og dybde: kun scene-passet
+  // kantudjævner, og det gemmer også dybden, som røgen læser efter AO.
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(
     w() * renderer.getPixelRatio(), h() * renderer.getPixelRatio(),
-    { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) },
+    { type: THREE.HalfFloatType },
   ));
-  composer.addPass(new RenderPass(scene, camera));
-  const overlay = createOverlayPasses(scene, camera);
-  composer.addPass(overlay.tap);
+  const scenePass = createScenePass(scene, camera);
+  composer.addPass(scenePass);
+  const overlay = createOverlayPasses(scene, camera, { sceneDepth: scenePass.sceneDepth });
 
   // Ambient occlusion: gør hulrum mørkere (hjulkasser, kabine, under bilen).
   // HDRI-lyset har ingen skygger i sig selv – det er det, AO kompenserer for.
@@ -65,7 +66,7 @@ export function createRenderer(parent) {
     const q = renderSettings(levelKey, deviceDpr);
     renderer.setPixelRatio(q.pixelRatio);
     composer.setPixelRatio(q.pixelRatio);
-    for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.samples = q.samples; rt.dispose(); }
+    scenePass.setSamples(q.samples);
     bloomScale = q.bloomScale;
     aoScale = q.aoScale;
     gtao.enabled = q.ao;     // AO tegner scenen en ekstra gang – slås fra på "Fast"

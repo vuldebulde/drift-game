@@ -70,6 +70,14 @@ describe('saveGame', () => {
     expect(loadSave(s).settings.quality).toBe('ultra');
   });
 
+  it('keeps Low graphics as a saved choice', () => {
+    const s = fakeStorage();
+    const data = defaultSave();
+    data.settings.quality = 'low';
+    saveGame(data, s);
+    expect(loadSave(s).settings.quality).toBe('low');
+  });
+
   it('returns false instead of throwing when storage is full', () => {
     const full = {
       getItem: () => null,

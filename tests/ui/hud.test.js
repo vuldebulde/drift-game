@@ -184,12 +184,25 @@ describe('createPauseMenu', () => {
     expect(button('assist', 'High').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('offers Ultra graphics between Auto and High', () => {
+  it('offers Ultra between Auto and High, and Low after Fast', () => {
     menu.open();
     const labels = [...root.querySelectorAll('[data-group="quality"] button')].map(b => b.textContent);
-    expect(labels).toEqual(['Auto', 'Ultra', 'High', 'Normal', 'Fast']);
-    button('quality', 'Ultra').click();
-    expect(changes).toEqual([{ quality: 'ultra' }]);
+    expect(labels).toEqual(['Auto', 'Ultra', 'High', 'Normal', 'Fast', 'Low']);
+    button('quality', 'Low').click();
+    expect(changes).toEqual([{ quality: 'low' }]);
+  });
+
+  it('explains the chosen graphics level under the buttons', () => {
+    const hint = () => root.querySelector('[data-hint="quality"]').textContent;
+    expect(hint()).toBe('Picks a level for this computer and steps down if the game stutters.');
+    button('quality', 'Low').click();
+    expect(hint()).toBe('For Chromebooks. Smoothest, but softer picture, no glow or soft shadows.');
+  });
+
+  it('shows the saved level’s explanation straight away', () => {
+    root.innerHTML = '';
+    createPauseMenu(root, { ...settings, quality: 'low' }, () => {}, { paints: ['Red'] });
+    expect(root.querySelector('[data-hint="quality"]').textContent).toMatch(/^For Chromebooks\./);
   });
 
   it('covers gearbox, quality, time, asphalt, paint and sound', () => {

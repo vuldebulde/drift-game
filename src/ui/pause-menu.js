@@ -4,7 +4,16 @@
 const GROUPS = [
   { key: 'assist', label: 'Drift assist', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['off', 'Off']] },
   { key: 'gearbox', label: 'Gearbox', options: [['auto', 'Auto'], ['manual', 'Manual']] },
-  { key: 'quality', label: 'Graphics', options: [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['normal', 'Normal'], ['fast', 'Fast']] },
+  { key: 'quality', label: 'Graphics', options: [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['normal', 'Normal'], ['fast', 'Fast'], ['low', 'Low']],
+    // Fordele og ulemper ved det valgte niveau, vist under knapperne.
+    hints: {
+      auto: 'Picks a level for this computer and steps down if the game stutters.',
+      ultra: 'Sharpest picture, for strong PCs. Draws extra pixels, so it is heavy on laptops.',
+      high: 'Full effects and smooth edges. Runs well on most newer laptops.',
+      normal: 'Like High with lighter edge smoothing. A bit faster.',
+      fast: 'No soft shadows, lower resolution and smaller skies. For older laptops.',
+      low: 'For Chromebooks. Smoothest, but softer picture, no glow or soft shadows.',
+    } },
   { key: 'time', label: 'Time of day', options: [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['studio', 'Studio']] },
   { key: 'wet', label: 'Asphalt', options: [[false, 'Dry'], [true, 'Wet']] },
   { key: 'paint', label: 'Paint', options: [] },           // fyldes med bilens lakvarianter
@@ -49,6 +58,8 @@ export function createPauseMenu(root, settings, onChange, { paints = [], credits
     row.dataset.group = group.key;
     el('span', 'menu-label', row, group.label);
     const seg = el('div', 'menu-seg', row);
+    const hint = group.hints ? el('p', 'menu-hint', row, group.hints[current[group.key]] ?? '') : null;
+    if (hint) hint.dataset.hint = group.key;
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', group.label);
     const buttons = options.map(([value, label]) => {
@@ -59,6 +70,7 @@ export function createPauseMenu(root, settings, onChange, { paints = [], credits
         if (current[group.key] === value) return;
         current[group.key] = value;
         for (const other of buttons) other.setAttribute('aria-pressed', String(other === b));
+        if (hint) hint.textContent = group.hints[value] ?? '';
         onChange({ [group.key]: value });
       });
       return b;

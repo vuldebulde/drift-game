@@ -71,6 +71,7 @@ const ctl = {
   autoGear: save.settings.gearbox !== 'manual', yawAssistTorque: 0, rearGripFactor: 1,
 };
 let assistTimer = 0;
+let assistPowerCut = false;              // High-hjælpens gas-afbrydelse husker sin tilstand
 const scorer = createScorer({ pointsPerMoney: 10 });
 scorer.state.money = save.money;
 scorer.state.totalPoints = save.totalPoints;
@@ -126,6 +127,7 @@ loadCarModel(CAR_CONCEPT, gfx).then(model => {
 function resetCar() {
   vehicle.reset(spawn);
   assistTimer = 0;
+  assistPowerCut = false;
   copyPose(vehicle.state, prev);
   copyPose(vehicle.state, curr);
   rig.snap();
@@ -155,9 +157,10 @@ gfx.renderer.setAnimationLoop(() => {
       const s = vehicle.state;
       copyPose(s, prev);
       const assist = computeAssist(s, c.steer * speedSteerFactor(s.speed), c.throttle, c.handbrake,
-        save.settings.assist, MAX_STEER, assistTimer, dt, P);
+        save.settings.assist, MAX_STEER, assistTimer, dt, P, assistPowerCut);
       assistTimer = assist.initiationTimer;
-      ctl.throttle = c.throttle;
+      assistPowerCut = assist.powerCut;
+      ctl.throttle = c.throttle * assist.throttleFactor;
       ctl.brake = c.brake;
       ctl.handbrake = c.handbrake;
       ctl.clutch = c.clutch;
@@ -189,7 +192,7 @@ gfx.renderer.setAnimationLoop(() => {
     tireFx.update(Math.min(frameDt, 0.1), pose, s);   // efter kameraet: røgen vendes og sorteres mod det
     let tireSlip = 0;
     for (let i = 0; i < 4; i++) tireSlip = Math.max(tireSlip, skidIntensity(s.wheels[i]));
-    audio.update({ rpm: s.rpm, throttle: c.throttle, tireSlip, speed: s.speed });
+    audio.update({ rpm: s.rpm, throttle: ctl.throttle, tireSlip, speed: s.speed });
     environment.followTarget(pose.x, pose.z);
   }
 

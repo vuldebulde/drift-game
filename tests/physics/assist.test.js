@@ -107,6 +107,33 @@ describe('computeAssist', () => {
     expect(fast.rearGripFactor).toBeCloseTo(0.85, 12);
     expect(slow.rearGripFactor).toBe(1);
   });
+
+  it('high: cuts the power when the slide passes 50° on full throttle', () => {
+    const r = computeAssist(car({ driftAngle: 52 }), 0, 1, 0, 'high', MAX, 0, DT, P, false);
+    expect(r.powerCut).toBe(true);
+    expect(r.throttleFactor).toBeLessThanOrEqual(0.25);
+    const calm = computeAssist(car({ driftAngle: 40 }), 0, 1, 0, 'high', MAX, 0, DT, P, false);
+    expect(calm.powerCut).toBe(false);
+    expect(calm.throttleFactor).toBe(1);
+  });
+
+  it('high: the cut stays on while the throttle is held, even when the angle drops (no self-driving cycle)', () => {
+    const r = computeAssist(car({ driftAngle: 30 }), 0, 1, 0, 'high', MAX, 0, DT, P, true);
+    expect(r.powerCut).toBe(true);
+    expect(r.throttleFactor).toBeLessThan(1);
+  });
+
+  it('high: the cut ends when the player lifts off or the car is straight again', () => {
+    expect(computeAssist(car({ driftAngle: 30 }), 0, 0.1, 0, 'high', MAX, 0, DT, P, true).powerCut).toBe(false);
+    expect(computeAssist(car({ driftAngle: 3 }), 0, 1, 0, 'high', MAX, 0, DT, P, true).powerCut).toBe(false);
+  });
+
+  it('only high cuts the power – the lower levels let the car spin', () => {
+    for (const level of ['medium', 'low', 'off']) {
+      const r = computeAssist(car({ driftAngle: 80 }), 0, 1, 0, level, MAX, 0, DT, P, false);
+      expect(r.throttleFactor).toBe(1);
+    }
+  });
 });
 
 describe('assist with the car', () => {
@@ -115,34 +142,51 @@ describe('assist with the car', () => {
     autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
   });
 
-  function handbrakeDrift(level) {
+  /**
+   * 0,4 s håndbremse med styring ind i svinget, derefter ingen styring. Gassen: 'hold' = fuld gas hele tiden,
+   * 'ease' = spilleren doserer (fuld gas under 30°, mindre over). Returnerer glidevinkler og længste drift.
+   */
+  function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
     const v = createVehicle(P, { x: 0, z: 0, yaw: 0 });
     v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
-    let timer = 0, max = 0;
+    let timer = 0, cut = false, max = 0, run = 0, longest = 0;
     const samples = [];
-    for (let i = 0; i < Math.round(4.4 / DT); i++) {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
       const t = i * DT;
-      const entry = t < 0.4;                                  // 0,4 s håndbremse med styring, så slippes alt
-      const raw = entry ? 0.6 : 0, throttle = 1, handbrake = entry ? 1 : 0;
-      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, P);
+      const entry = t < 0.4;
+      const angle = Math.abs(v.state.driftAngle);
+      const raw = entry ? 0.6 : 0, handbrake = entry ? 1 : 0;
+      const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
+      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, P, cut);
       timer = a.initiationTimer;
+      cut = a.powerCut;
       v.step(DT, controls({
-        steerAngle: a.steerAngle, throttle, handbrake,
+        steerAngle: a.steerAngle, throttle: throttle * a.throttleFactor, handbrake,
         yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
       }), () => 0);
-      max = Math.max(max, Math.abs(v.state.driftAngle));
-      if (t > 1.4) samples.push(Math.abs(v.state.driftAngle));
+      max = Math.max(max, angle);
+      if (t > 1.4 && t < 4.4) samples.push(angle);
+      const drifting = t > 1 && angle >= 10 && angle <= 110 && v.state.speed * 3.6 > 20;
+      run = drifting ? run + DT : 0;
+      longest = Math.max(longest, run);
     }
-    return { max, samples, last: Math.abs(v.state.driftAngle) };
+    return { max, samples, longest, last: Math.abs(v.state.driftAngle) };
   }
 
-  it('high: holds a handbrake drift for 3 s at full throttle with no steering input', () => {
-    const { max, samples } = handbrakeDrift('high');
-    expect(max).toBeLessThan(120);
-    for (const d of samples) {
-      expect(d).toBeGreaterThanOrEqual(15);
-      expect(d).toBeLessThanOrEqual(60);
-    }
+  it('high: catches a handbrake drift at full throttle without spinning', () => {
+    const { max } = handbrakeDrift('high');
+    expect(max).toBeLessThan(90);
+  });
+
+  it('high: holding only the throttle does not drift forever – the slide ends within 10 s', () => {
+    const { longest, max } = handbrakeDrift('high', { seconds: 30 });
+    expect(longest).toBeLessThan(10);
+    expect(max).toBeLessThan(90);
+  });
+
+  it('high: easing off the throttle keeps the drift going for 30 s', () => {
+    const { longest } = handbrakeDrift('high', { seconds: 31, gas: 'ease' });
+    expect(longest).toBeGreaterThan(29);
   });
 
   it('off: the same input spins or straightens instead of holding', () => {

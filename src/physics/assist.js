@@ -7,10 +7,10 @@
  */
 
 export const ASSIST_LEVELS = {
-  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25 },
-  medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15 },
-  low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0 },
-  off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0 },
+  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50 },
+  medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity },
+  low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity },
+  off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity },
 };
 
 const DEG = Math.PI / 180;
@@ -22,6 +22,12 @@ const SPIN_GUARD_GAIN = 3;
 const SPIN_GUARD_RAMP_DEG = 20;   // spin-vagten bygges op over de sidste 20° før grænsen
 const INITIATION_TIME = 0.4;      // s
 const THROTTLE_KICK_SPEED = 30 / 3.6;
+// Gas-afbrydelse (kun High): når glidet bliver for stort på fuld gas, tager hjælpen kraften, så baghjulene
+// får greb og bilen retter sig op. Kraften kommer først igen, når spilleren slipper speederen eller bilen
+// er næsten lige – ellers ville afbrydelsen og gassen skiftes til at holde driften i gang af sig selv.
+const POWER_CUT_FACTOR = 0.2;
+const POWER_CUT_RELEASE_DEG = 5;
+const LIFT_THROTTLE = 0.2;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -34,9 +40,10 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * spilleren slipper (så et holdt håndbremse-tryk kun giver ét spark).
  *
  * car: bilens geometri ({ frontAxleToCg, wheelbase }) – fx CAR_CONCEPT.physics.
+ * powerCut: forrige trins `powerCut` (gas-afbrydelsen husker sin tilstand). Ganges throttleFactor på gassen.
  */
 export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSteerRad,
-  initiationTimer = 0, dt = 1 / 120, car = { frontAxleToCg: 0, wheelbase: 0 }) {
+  initiationTimer = 0, dt = 1 / 120, car = { frontAxleToCg: 0, wheelbase: 0 }, powerCut = false) {
   const a = ASSIST_LEVELS[level] ?? ASSIST_LEVELS.off;
   const moving = state.speed > MIN_SPEED;
   const betaDeg = moving ? state.driftAngle : 0;
@@ -73,5 +80,14 @@ export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSt
   }
   const rearGripFactor = timer > 0 ? 1 - a.initiation : 1;
 
-  return { steerAngle, yawAssistTorque, rearGripFactor, initiationTimer: timer };
+  let cut = powerCut;
+  const slide = Math.abs(betaDeg);
+  if (cut) {
+    if (throttle < LIFT_THROTTLE || slide < POWER_CUT_RELEASE_DEG) cut = false;
+  } else if (slide > a.powerCutDeg && throttle > 0.5) {
+    cut = true;
+  }
+  const throttleFactor = cut ? POWER_CUT_FACTOR : 1;
+
+  return { steerAngle, yawAssistTorque, rearGripFactor, initiationTimer: timer, powerCut: cut, throttleFactor };
 }

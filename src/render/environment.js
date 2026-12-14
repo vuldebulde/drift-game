@@ -30,6 +30,20 @@ const GROUND_ALBEDO = 0.12;     // asfalt – hvor meget himmellys jorden kaster
 const STUDIO_RADIANCE = 0.6;    // studiets rum er jævnt gråt lys (afstemt efter øjemål)
 
 /**
+ * Ny størrelse på et skyggekort. three.js bygger kun et nyt kort, når det gamle er væk, så det
+ * gamle (og dets dybdetekstur) frigives her; næste billede tegner skyggerne i den nye størrelse.
+ */
+export function resizeShadowMap(shadow, size) {
+  if (shadow.mapSize.x === size && shadow.mapSize.y === size) return;
+  shadow.mapSize.set(size, size);
+  if (shadow.map) {
+    shadow.map.depthTexture?.dispose();
+    shadow.map.dispose();
+    shadow.map = null;
+  }
+}
+
+/**
  * ctx: { renderer, scene, bloom, track } – track er gruppen fra buildTrack (lamper og våd asfalt).
  */
 export function createEnvironment(ctx) {
@@ -142,6 +156,7 @@ export function createEnvironment(ctx) {
     set,
     setWet(value) { wet = !!value; applyWet(); },
     followTarget(x, z) { center.set(x, 0, z); placeSun(); },
+    setShadowMapSize(size) { resizeShadowMap(sun.shadow, size); },
     ambient,
     get current() { return current; },
     get wet() { return wet; },

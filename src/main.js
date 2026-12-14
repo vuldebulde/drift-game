@@ -37,10 +37,15 @@ const hudView = createHud(hud);
 const save = loadSave();
 const persist = () => saveGame(save);
 
+/** Et kvalitetsniveau gælder både billedet og solens skyggekort (Ultra har et større). */
+function applyLevel(level) {
+  environment.setShadowMapSize(gfx.applyQuality(level).shadowMapSize);
+}
+
 /** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. */
 function applyQualitySetting() {
   quality.setManual(save.settings.quality === 'auto' ? null : save.settings.quality);
-  gfx.applyQuality(quality.level);
+  applyLevel(quality.level);
   quality.reset(performance.now());
 }
 applyQualitySetting();
@@ -203,7 +208,7 @@ gfx.renderer.setAnimationLoop(() => {
   // Menuen giver hak (nye shadere ved lakskift, ny himmel) – de må ikke få Auto til at skrue ned.
   const q = paused ? null : quality.tick(performance.now());
   if (q) {
-    if (q.changed) gfx.applyQuality(q.level);
+    if (q.changed) applyLevel(q.level);
     fps = q.fps;
   }
   const s = vehicle.state, sc = scorer.state;

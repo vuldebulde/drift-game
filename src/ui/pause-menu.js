@@ -4,7 +4,7 @@
 const GROUPS = [
   { key: 'assist', label: 'Drift assist', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['off', 'Off']] },
   { key: 'gearbox', label: 'Gearbox', options: [['auto', 'Auto'], ['manual', 'Manual']] },
-  { key: 'quality', label: 'Graphics', options: [['auto', 'Auto'], ['high', 'High'], ['normal', 'Normal'], ['fast', 'Fast']] },
+  { key: 'quality', label: 'Graphics', options: [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['normal', 'Normal'], ['fast', 'Fast']] },
   { key: 'time', label: 'Time of day', options: [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['studio', 'Studio']] },
   { key: 'wet', label: 'Asphalt', options: [[false, 'Dry'], [true, 'Wet']] },
   { key: 'paint', label: 'Paint', options: [] },           // fyldes med bilens lakvarianter

@@ -168,6 +168,14 @@ describe('createPauseMenu', () => {
     expect(button('assist', 'High').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('offers Ultra graphics between Auto and High', () => {
+    menu.open();
+    const labels = [...root.querySelectorAll('[data-group="quality"] button')].map(b => b.textContent);
+    expect(labels).toEqual(['Auto', 'Ultra', 'High', 'Normal', 'Fast']);
+    button('quality', 'Ultra').click();
+    expect(changes).toEqual([{ quality: 'ultra' }]);
+  });
+
   it('covers gearbox, quality, time, asphalt, paint and sound', () => {
     menu.open();
     button('gearbox', 'Manual').click();

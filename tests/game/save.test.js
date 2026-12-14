@@ -62,6 +62,14 @@ describe('saveGame', () => {
     expect(loadSave(s)).toEqual(data);
   });
 
+  it('keeps Ultra graphics as a saved choice', () => {
+    const s = fakeStorage();
+    const data = defaultSave();
+    data.settings.quality = 'ultra';
+    saveGame(data, s);
+    expect(loadSave(s).settings.quality).toBe('ultra');
+  });
+
   it('returns false instead of throwing when storage is full', () => {
     const full = {
       getItem: () => null,

@@ -17,13 +17,14 @@ function scaleSetSize(pass, getScale) {
 }
 
 export function createRenderer(parent) {
-  // ?dpr=2 i adressen lader os teste Retina-opløsning på en almindelig skærm
-  const deviceDpr = Number(new URLSearchParams(location.search).get('dpr')) || window.devicePixelRatio;
+  // ?dpr=2 i adressen lader os teste Retina-opløsning på en almindelig skærm. Læses hver gang, så
+  // et vindue, der flyttes til en anden skærm, får den skærms opløsning.
+  const deviceDpr = () => Number(new URLSearchParams(location.search).get('dpr')) || window.devicePixelRatio;
   const w = () => window.innerWidth;
   const h = () => window.innerHeight;
 
   const renderer = new THREE.WebGLRenderer({ antialias: false }); // MSAA sker i scene-passets egen buffer
-  renderer.setPixelRatio(Math.min(deviceDpr, 2));
+  renderer.setPixelRatio(Math.min(deviceDpr(), 2));
   renderer.setSize(w(), h());
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -62,8 +63,11 @@ export function createRenderer(parent) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  let level = 'high';
+  /** Sætter et kvalitetsniveau og giver indstillingerne tilbage (skyggekortet er miljøets). */
   function applyQuality(levelKey) {
-    const q = renderSettings(levelKey, deviceDpr);
+    level = levelKey;
+    const q = renderSettings(levelKey, deviceDpr(), { width: w(), height: h() });
     renderer.setPixelRatio(q.pixelRatio);
     composer.setPixelRatio(q.pixelRatio);
     scenePass.setSamples(q.samples);
@@ -71,13 +75,14 @@ export function createRenderer(parent) {
     aoScale = q.aoScale;
     gtao.enabled = q.ao;     // AO tegner scenen en ekstra gang – slås fra på "Fast"
     composer.setSize(w(), h());
+    return q;
   }
 
   window.addEventListener('resize', () => {
     camera.aspect = w() / h();
     camera.updateProjectionMatrix();
     renderer.setSize(w(), h());
-    composer.setSize(w(), h());
+    applyQuality(level);     // Ultras pixelloft afhænger af vinduets størrelse
   });
 
   return {

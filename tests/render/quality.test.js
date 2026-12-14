@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY_LEVELS, createAutoQuality, renderSettings } from '../../src/render/quality.js';
+import { QUALITY_LEVELS, ULTRA_MAX_PIXELS, createAutoQuality, renderSettings } from '../../src/render/quality.js';
 
 // Simulerer `frames` billeder jævnt fordelt over `ms` millisekunder fra `start`.
 function runWindow(auto, start, ms, fps) {
@@ -49,10 +49,48 @@ describe('renderSettings', () => {
 
   it('each level is no heavier than the one above it', () => {
     for (const dpr of [1, 1.5, 2, 3]) {
-      const cost = k => { const s = renderSettings(k, dpr); return s.pixelRatio ** 2 * Math.max(1, s.samples) + (s.ao ? 0.5 : 0); };
+      const view = { width: 1440, height: 820 };
+      const cost = k => { const s = renderSettings(k, dpr, view); return s.pixelRatio ** 2 * Math.max(1, s.samples) + (s.ao ? s.aoScale : 0); };
+      expect(cost('high')).toBeLessThanOrEqual(cost('ultra'));
       expect(cost('normal')).toBeLessThanOrEqual(cost('high'));
       expect(cost('fast')).toBeLessThanOrEqual(cost('normal'));
     }
+  });
+});
+
+describe('Ultra', () => {
+  it('is the sharpest level: supersampling on top of High\'s MSAA, sharper AO and a bigger shadow map', () => {
+    // 8× MSAA blev målt: ingen synlig forskel fra 4× oven i supersampling, men +5 ms og dobbelt så stor buffer
+    expect(QUALITY_LEVELS.ultra).toMatchObject({ name: 'Ultra', supersample: 1.5, samples: 4, ao: true, aoScale: 0.75, shadowMapSize: 4096 });
+    for (const k of ['high', 'normal', 'fast']) expect(QUALITY_LEVELS[k].shadowMapSize).toBe(2048);
+  });
+
+  it('supersamples: draws 1.5x more pixels per axis than the screen has', () => {
+    expect(renderSettings('ultra', 2, { width: 1440, height: 820 })).toMatchObject({ pixelRatio: 3, samples: 4, shadowMapSize: 4096 });
+    expect(renderSettings('ultra', 2, { width: 1440, height: 932 }).pixelRatio).toBe(3);   // MacBook i fuld skærm
+    expect(renderSettings('ultra', 1, { width: 2560, height: 1440 }).pixelRatio).toBe(1.5);
+  });
+
+  it('caps the pixel count, so a 4K screen does not ask for 19 million pixels', () => {
+    const { pixelRatio } = renderSettings('ultra', 1, { width: 3840, height: 2160 });
+    expect(3840 * pixelRatio * 2160 * pixelRatio).toBeLessThanOrEqual(ULTRA_MAX_PIXELS);
+    expect(pixelRatio).toBeGreaterThan(1.2);
+  });
+
+  it('never draws fewer pixels than the screen has, even when the screen alone is over the cap', () => {
+    expect(renderSettings('ultra', 2, { width: 3008, height: 1692 }).pixelRatio).toBe(2);   // 6K-skærm
+  });
+
+  it('runs AO and bloom at a share of the screen, not of the bigger supersampled image', () => {
+    const laptop = renderSettings('ultra', 2, { width: 1440, height: 820 });
+    expect(laptop.aoScale * laptop.pixelRatio).toBeCloseTo(0.75 * 2);     // AO i 75 % af skærmens pixels pr. akse
+    expect(laptop.bloomScale * laptop.pixelRatio).toBeCloseTo(0.5 * 2);   // gløden som på High
+    const uhd = renderSettings('ultra', 1, { width: 3840, height: 2160 });
+    expect(uhd.aoScale * uhd.pixelRatio).toBeCloseTo(0.75);
+  });
+
+  it('the other levels do not depend on the window size', () => {
+    expect(renderSettings('high', 2, { width: 3840, height: 2160 })).toEqual(renderSettings('high', 2));
   });
 });
 
@@ -98,6 +136,27 @@ describe('createAutoQuality', () => {
     auto.setManual('high');
     for (let i = 0; i < 4; i++) t = runWindow(auto, t, 2000, 20).end;
     expect(auto.level).toBe('high');
+  });
+
+  it('Auto never picks Ultra: it starts on High, also after leaving a manual level', () => {
+    const auto = createAutoQuality(opts);
+    auto.reset(0);
+    let t = 0;
+    for (let i = 0; i < 4; i++) t = runWindow(auto, t, 2000, 120).end;
+    expect(auto.level).toBe('high');
+    auto.setManual('ultra');
+    auto.setManual(null);
+    expect(auto.level).toBe('high');
+  });
+
+  it('manual Ultra stays on Ultra even when slow – the player chose it', () => {
+    const auto = createAutoQuality(opts);
+    auto.reset(0);
+    auto.setManual('ultra');
+    let t = 0;
+    for (let i = 0; i < 4; i++) t = runWindow(auto, t, 2000, 20).end;
+    expect(auto.level).toBe('ultra');
+    expect(QUALITY_LEVELS[auto.level].name).toBe('Ultra');
   });
 
   it('never drops below fast', () => {
@@ -167,7 +226,7 @@ describe('createAutoQuality', () => {
 describe('player-facing names', () => {
   it('are in English', async () => {
     const { QUALITY_LEVELS } = await import('../../src/render/quality.js');
-    expect(Object.values(QUALITY_LEVELS).map(q => q.name)).toEqual(['High', 'Normal', 'Fast']);
+    expect(Object.values(QUALITY_LEVELS).map(q => q.name)).toEqual(['Ultra', 'High', 'Normal', 'Fast']);
     const { DRIFT_PAD } = await import('../../src/tracks/drift-pad.js');
     expect(DRIFT_PAD.name).toBe('Drift Pad');
   });

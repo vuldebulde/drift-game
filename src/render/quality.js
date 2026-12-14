@@ -2,25 +2,46 @@
 // Målt på Apple M5 ved brugerens skærm (2880×1640 tegnet, efter opvarmning): uden MSAA 6,5 ms,
 // 2× 8,5 ms, 4× 10,7 ms pr. billede. Uden MSAA så runde kanter takkede ud, også på Retina.
 // Niveauerne giver først effekter og kantudjævning op; opløsningen går kun ned på Fast.
+// Ultra vælges kun i menuen (Auto starter på High): det supersampler – tegner flere pixels end
+// skærmen har og skalerer ned – så også glimt i lakken og tynde streger langt væk bliver rolige.
+// Målt ved 1440×820 på M5 (stillestående): High 12,7 ms; supersampling 1,5× +11,7 ms; 4× MSAA
+// oven i +2,7 ms; skygger 4096 +0,4 ms. 8× MSAA gav ingen synlig forskel, men +5 ms og dobbelt
+// buffer. Ultras AO- og glød-skala er brøkdele af SKÆRMENS pixels, ikke af det større billede.
 
 export const QUALITY_LEVELS = {
-  high:   { name: 'High',   dpr: 2,   samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
-  normal: { name: 'Normal', dpr: 2,   samples: 2, bloomScale: 0.5,  ao: true,  aoScale: 0.5 },
-  fast:   { name: 'Fast',   dpr: 1.5, samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5 },
+  ultra:  { name: 'Ultra',  supersample: 1.5, samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.75, shadowMapSize: 4096 },
+  high:   { name: 'High',   dpr: 2,   samples: 4, bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048 },
+  normal: { name: 'Normal', dpr: 2,   samples: 2, bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048 },
+  fast:   { name: 'Fast',   dpr: 1.5, samples: 2, bloomScale: 0.25, ao: false, aoScale: 0.5, shadowMapSize: 2048 },
 };
+
+// Loft over Ultras pixels: en MacBook i fuld skærm (4320×2796 ≈ 12,1 mio.) får hele 1,5×, mens en
+// 4K-skærm stopper her – ellers ville scenens MSAA-buffer alene fylde over en gigabyte.
+export const ULTRA_MAX_PIXELS = 12.5e6;
 
 const ORDER = ['high', 'normal', 'fast'];
 
-/** Hvad et niveau betyder på en given skærm: aldrig flere pixels end skærmen har, MSAA altid. */
-export function renderSettings(levelKey, deviceDpr) {
+function supersampledRatio(deviceDpr, factor, view) {
+  let ratio = deviceDpr * factor;
+  if (view) ratio = Math.min(ratio, Math.floor(Math.sqrt(ULTRA_MAX_PIXELS / (view.width * view.height)) * 100) / 100);
+  return Math.max(ratio, deviceDpr);
+}
+
+/**
+ * Hvad et niveau betyder på en given skærm. view = vinduets størrelse i CSS-pixels; kun Ultra
+ * bruger den (til pixelloftet). Kun Ultra tegner flere pixels end skærmen har, men aldrig færre.
+ */
+export function renderSettings(levelKey, deviceDpr, view = null) {
   const q = QUALITY_LEVELS[levelKey];
-  const pixelRatio = Math.min(deviceDpr, q.dpr);
+  const pixelRatio = q.supersample ? supersampledRatio(deviceDpr, q.supersample, view) : Math.min(deviceDpr, q.dpr);
+  const ofScreen = q.supersample ? deviceDpr / pixelRatio : 1;   // effekterne følger skærmen, ikke billedet
   return {
     pixelRatio,
     samples: q.samples,
-    bloomScale: q.bloomScale,
+    bloomScale: q.bloomScale * ofScreen,
     ao: q.ao,
-    aoScale: q.aoScale,
+    aoScale: q.aoScale * ofScreen,
+    shadowMapSize: q.shadowMapSize,
   };
 }
 
@@ -95,7 +116,7 @@ export function createAutoQuality({ thresholdFps = 50, windowMs = 1000, slowWind
       slowWindows = 0;
     },
 
-    /** null = Auto (starter på Høj igen), ellers et fast niveau. */
+    /** null = Auto (starter på High igen – aldrig Ultra), ellers et fast niveau. */
     setManual(levelKey) {
       manual = levelKey;
       level = levelKey ?? 'high';

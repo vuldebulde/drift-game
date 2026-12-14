@@ -6,7 +6,7 @@ export const SAVE_KEY = 'driftgame.save.v1';
 const CHOICES = {
   assist: ['high', 'medium', 'low', 'off'],
   gearbox: ['auto', 'manual'],
-  quality: ['auto', 'high', 'normal', 'fast'],
+  quality: ['auto', 'ultra', 'high', 'normal', 'fast'],
   time: ['day', 'sunset', 'night', 'studio'],
 };
 

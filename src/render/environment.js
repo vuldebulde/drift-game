@@ -49,6 +49,21 @@ export function bloomOn(timeCfg, allowed) {
 }
 
 /**
+ * Himlen som half floats til grafikkortet. Grafikchips uden OES_texture_float_linear (mange Mali-
+ * Chromebooks) kan ikke filtrere float32-teksturer lineært, og så tegnes himlen og dens lys sort.
+ * Half floats kan altid filtreres i WebGL2 og fylder det halve. Kaldes efter lysmålingen, som
+ * bruger de fulde tal.
+ */
+function toHalfFloat(tex) {
+  const { data, width, height } = tex.image;
+  const half = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) half[i] = THREE.DataUtils.toHalfFloat(data[i]);
+  tex.image = { data: half, width, height };
+  tex.type = THREE.HalfFloatType;
+  tex.needsUpdate = true;
+}
+
+/**
  * Ny størrelse på et skyggekort. three.js bygger kun et nyt kort, når det gamle er væk, så det
  * gamle (og dets dybdetekstur) frigives her; næste billede tegner skyggerne i den nye størrelse.
  */
@@ -63,10 +78,13 @@ export function resizeShadowMap(shadow, size) {
 }
 
 /**
- * ctx: { renderer, scene, bloom, track } – track er gruppen fra buildTrack (lamper og våd asfalt).
+ * ctx: { renderer, scene, bloom, track, skyK, loadSky } – track er gruppen fra buildTrack (lamper og våd asfalt).
+ * skyK() giver grafikniveauets største himmel, og den spørges hver gang en himmel hentes. Så følger et
+ * nyt tidspunkt også et niveau, Auto er gået ned til, mens Auto selv aldrig henter en himmel.
+ * loadSky(url) → tekstur (kun til tests; ellers three.js' HDRLoader).
  */
 export function createEnvironment(ctx) {
-  const { renderer, scene, bloom, track } = ctx;
+  const { renderer, scene, bloom, track, skyK = () => 4, loadSky } = ctx;
 
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.castShadow = true;
@@ -83,11 +101,12 @@ export function createEnvironment(ctx) {
   scene.fog = fog;
 
   const hdrLoader = new HDRLoader().setDataType(THREE.FloatType);
+  const fetchSky = loadSky ?? (url => hdrLoader.loadAsync(url));
+  const floatLinear = renderer.extensions?.has('OES_texture_float_linear') ?? true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const cache = {};
   let current = null;
   let skyFile = null;
-  let skyK = 4;                 // største himmel, der hentes (grafikniveauets skyK)
   let bloomAllowed = true;
   let wet = false;
   let request = 0;
@@ -100,7 +119,7 @@ export function createEnvironment(ctx) {
   // Cachen har filnavnet som nøgle, så et skift tilbage til en himmel, der allerede er hentet, er gratis.
   async function load(key) {
     const cfg = TIMES[key];
-    const file = cfg.studio ? null : pickSkyFile(cfg.files, skyK);
+    const file = cfg.studio ? null : pickSkyFile(cfg.files, skyK());
     const id = file ?? 'studio';
     if (cache[id]) return cache[id];
     let result;
@@ -110,14 +129,16 @@ export function createEnvironment(ctx) {
       const probe = Array.from({ length: 9 }, (_, i) => (i === 0 ? [1, 1, 1].map(v => v * STUDIO_RADIANCE * 3.5449) : [0, 0, 0]));
       result = { env, background: bg, horizon: bg, sunDir: new THREE.Vector3(0.3, 1, 0.4).normalize(), probe, file };
     } else {
-      const tex = await hdrLoader.loadAsync(HDRI + file);
+      const tex = await fetchSky(HDRI + file);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       const a = analyseHDR(tex.image);
+      const probe = skyProbe(tex.image, { groundAlbedo: GROUND_ALBEDO });
+      if (!floatLinear) toHalfFloat(tex);
       result = {
         env: tex, background: tex,
         horizon: new THREE.Color(a.horizon.r, a.horizon.g, a.horizon.b),
         sunDir: new THREE.Vector3(a.sunDir.x, a.sunDir.y, a.sunDir.z),
-        probe: skyProbe(tex.image, { groundAlbedo: GROUND_ALBEDO }),
+        probe,
         file,
       };
     }
@@ -184,8 +205,6 @@ export function createEnvironment(ctx) {
     setWet(value) { wet = !!value; applyWet(); },
     followTarget(x, z) { center.set(x, 0, z); placeSun(); },
     setShadowMapSize(size) { resizeShadowMap(sun.shadow, size); placeSun(); },
-    /** Største himmel til næste set() – Auto kalder den ikke, så en kørsel aldrig får en ny himmel midt i. */
-    setSkySize(k) { skyK = k; },
     setBloomAllowed(allowed) {
       bloomAllowed = !!allowed;
       if (bloom && current) bloom.enabled = bloomOn(TIMES[current], bloomAllowed);

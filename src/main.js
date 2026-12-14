@@ -33,7 +33,7 @@ const quality = createAutoQuality({
 
 const track = buildTrack(DRIFT_PAD, gfx);
 gfx.scene.add(track);
-const environment = createEnvironment({ ...gfx, track });
+const environment = createEnvironment({ ...gfx, track, skyK: () => QUALITY_LEVELS[quality.level].skyK });
 
 const hudView = createHud(hud);
 
@@ -51,11 +51,10 @@ function applyLevel(level) {
   environment.setBloomAllowed(q.bloom);
 }
 
-/** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. Sætter også himlens størrelse til næste indlæsning. */
+/** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. */
 function applyQualitySetting() {
   quality.setManual(save.settings.quality === 'auto' ? null : save.settings.quality);
   applyLevel(quality.level);
-  environment.setSkySize(QUALITY_LEVELS[quality.level].skyK);
   quality.reset(performance.now());
 }
 applyQualitySetting();

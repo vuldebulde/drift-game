@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import * as THREE from 'three';
-import { resizeShadowMap, TIMES, pickSkyFile, shadowTexel, bloomOn } from '../../src/render/environment.js';
+import { resizeShadowMap, TIMES, pickSkyFile, shadowTexel, bloomOn, createEnvironment } from '../../src/render/environment.js';
 
 // three.js bygger kun et nyt skyggekort, når det gamle er væk (shadow.map === null) –
 // en ny mapSize alene ændrer intet på skærmen.
@@ -68,5 +68,51 @@ describe('shadowTexel', () => {
   it('follows the shadow map in use, so shadows on Low (1024) do not crawl', () => {
     expect(shadowTexel(1024)).toBeCloseTo(50 / 1024);
     expect(shadowTexel(1024)).toBe(2 * shadowTexel(2048));
+  });
+});
+
+// Miljøet med falske dele: ingen WebGL, og himlene "hentes" som små billeder, så vi kan se, hvilke filer der bedes om.
+// floatLinear: kan grafikkortet filtrere float32-teksturer (OES_texture_float_linear)? Mange Mali-Chromebooks kan ikke.
+function fakeEnvironment(skyK, { floatLinear = true } = {}) {
+  const urls = [];
+  const bloom = { enabled: true, strength: 0, threshold: 0 };
+  const scene = new THREE.Scene();
+  const sky = () => new THREE.DataTexture(new Float32Array(16 * 8 * 4).fill(1), 16, 8, THREE.RGBAFormat, THREE.FloatType);
+  const env = createEnvironment({
+    renderer: { toneMappingExposure: 1, extensions: { has: name => name !== 'OES_texture_float_linear' || floatLinear } },
+    scene, bloom, skyK,
+    loadSky: async url => { urls.push(url.split('/').pop()); return sky(); },
+  });
+  return { env, urls, bloom, scene };
+}
+
+describe('createEnvironment: sky size', () => {
+  it('loads each sky at the size the level has when it is loaded, also after Auto stepped down', async () => {
+    let k = 4;
+    const { env, urls } = fakeEnvironment(() => k);
+    await env.set('sunset');
+    k = 1;                                          // Auto er gået ned til Low – det henter ingen ny himmel
+    expect(urls).toEqual(['belfast_sunset_puresky_4k.hdr']);
+    await env.set('day');                           // men det næste tidspunkt hentes i Low's størrelse
+    expect(urls.at(-1)).toBe('kloofendal_48d_partly_cloudy_puresky_1k.hdr');
+    expect(env.skyFile).toBe('kloofendal_48d_partly_cloudy_puresky_1k.hdr');
+  });
+});
+
+describe('createEnvironment: skies on chips that cannot filter float32', () => {
+  it('hands the sky to the GPU as half floats (otherwise it renders black), after the light was measured from the full floats', async () => {
+    const { env, scene } = fakeEnvironment(() => 1, { floatLinear: false });
+    await env.set('sunset');
+    expect(scene.background.type).toBe(THREE.HalfFloatType);
+    expect(scene.background.image.data).toBeInstanceOf(Uint16Array);
+    expect(THREE.DataUtils.fromHalfFloat(scene.background.image.data[0])).toBeCloseTo(1, 3);
+    expect(env.ambient[0].x).toBeGreaterThan(0);
+  });
+
+  it('keeps full floats where the chip can filter them (no change on the Mac)', async () => {
+    const { env, scene } = fakeEnvironment(() => 4);
+    await env.set('sunset');
+    expect(scene.background.type).toBe(THREE.FloatType);
+    expect(scene.background.image.data).toBeInstanceOf(Float32Array);
   });
 });

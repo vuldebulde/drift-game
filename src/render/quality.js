@@ -54,12 +54,13 @@ export function renderSettings(levelKey, deviceDpr, view = null) {
 /**
  * Auto's startniveau ud fra computeren, så en Chromebook ikke først henter 4k-himlen og hakker sig
  * ned trin for trin. Ukendte tal (Safari og Firefox oplyser ikke hukommelsen) tæller ikke med.
- * Reglen justeres efter vennernes fps-tal.
+ * Gæt hellere for højt end for lavt: Auto skruer kun ned, så et for højt gæt koster et par sekunders
+ * hak, mens et for lavt varer hele kørslen. Reglen justeres efter vennernes fps-tal.
  */
 export function guessStartLevel({ userAgent = '', cores, memoryGb } = {}) {
   if (/\bCrOS\b/.test(userAgent)) return 'low';          // ChromeOS skriver "CrOS" i sin user agent
   if (memoryGb <= 2) return 'low';
-  if (memoryGb <= 4 || cores <= 4) return 'fast';
+  if (memoryGb <= 4 || cores <= 2) return 'fast';       // ikke ≤ 4 kerner: mange gode spil-PC'er har 4
   return 'high';
 }
 

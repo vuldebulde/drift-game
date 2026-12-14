@@ -79,10 +79,15 @@ describe('guessStartLevel', () => {
     expect(guessStartLevel({ userAgent: ua, cores: 8, memoryGb: 8 })).toBe('low');
   });
 
-  it('starts 2 GB on Low, and 4 GB or 4 cores on Fast', () => {
+  it('starts 2 GB on Low, and 4 GB or 2 cores on Fast', () => {
     expect(guessStartLevel({ cores: 8, memoryGb: 2 })).toBe('low');
     expect(guessStartLevel({ cores: 8, memoryGb: 4 })).toBe('fast');
-    expect(guessStartLevel({ cores: 4 })).toBe('fast');
+    expect(guessStartLevel({ cores: 2 })).toBe('fast');
+  });
+
+  it('starts a 4-core PC with enough memory on High: Auto never steps up, so a low guess would last all session', () => {
+    expect(guessStartLevel({ cores: 4, memoryGb: 8 })).toBe('high');
+    expect(guessStartLevel({ cores: 4 })).toBe('high');
   });
 
   it('starts strong or unknown computers on High (Safari and Firefox do not tell the memory)', () => {

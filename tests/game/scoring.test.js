@@ -53,10 +53,18 @@ describe('banking and losing', () => {
     expect(s.state.comboPoints).toBe(0);
   });
 
-  it('a hard crash (> 4 m/s) loses the combo: no points, no money', () => {
+  it('brushing a wall keeps the combo: a glancing 6 m/s touch with the nose is not a crash', () => {
     const s = createScorer();
     run(s, 1, drift);
-    const events = s.update(DT, at(45, { impactSpeed: 5, impactRear: true }));
+    const events = [...s.update(DT, at(45, { impactSpeed: 6, impactRear: false }))].map(e => ({ ...e }));
+    expect(events.filter(e => e.type === 'lost')).toHaveLength(0);
+    expect(s.state.comboPoints).toBeGreaterThan(390);
+  });
+
+  it('a hard crash (> 10 m/s) loses the combo: no points, no money', () => {
+    const s = createScorer();
+    run(s, 1, drift);
+    const events = s.update(DT, at(45, { impactSpeed: 11, impactRear: true }));
     expect(events).toHaveLength(1);
     expect(events[0].type).toBe('lost');
     expect(events[0].points).toBeGreaterThan(390);
@@ -165,7 +173,17 @@ describe('tricks', () => {
     expect(big[0].points).toBeGreaterThan(small[0].points);
     expect(tap(30, { impactRear: false })).toHaveLength(0);       // med næsen er ikke et tap
     expect(tap(30, { impactSpeed: 0.1 })).toHaveLength(0);        // bare skraber
-    expect(tap(30, { impactSpeed: 5 })).toHaveLength(0);          // for hårdt: combo'en tabes
+    expect(tap(30, { impactSpeed: 7 })).toHaveLength(1);          // et fast tap tæller også
+    expect(tap(30, { impactSpeed: 11 })).toHaveLength(0);         // for hårdt: combo'en tabes
+  });
+
+  it('Wall Tap: a light, controlled tap pays more than a firm bump', () => {
+    const tap = impactSpeed => {
+      const s = createScorer();
+      run(s, 0.5, at(45));
+      return tricks([...s.update(DT, at(45, { impactSpeed, impactRear: true }))].map(e => ({ ...e })), 'Wall Tap')[0].points;
+    };
+    expect(tap(1)).toBeGreaterThan(tap(7) * 1.5);
   });
 
   it('Wall Tap: scraping along the wall pays only once a second', () => {

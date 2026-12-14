@@ -11,7 +11,9 @@ const MIN_SPEED_KMH = 20;
 const MIN_ANGLE = 10, MAX_ANGLE = 110;
 const BASE_POINTS = 400;
 export const BANK_AFTER = 1.5;     // s uden drift, før combo bankes (HUD-timeren bruger den)
-const CRASH_SPEED = 4;             // m/s
+// Et sammenstød er først et crash (combo'en tabes) over 10 m/s ind i væggen. Målt i simulering: snit på
+// 4–8 m/s lader bilen beholde ~94 % af farten og køre videre; over ~11 m/s mister den næsten al fart.
+const CRASH_SPEED = 10;            // m/s
 
 export const MAX_MULTIPLIER = 10;
 const STEP_POINTS = 1000;          // hvert multiplier-trin kræver 1.000 point mere end det forrige
@@ -127,11 +129,13 @@ export function createScorer({ pointsPerMoney = 10 } = {}) {
       trick('Long Drift', 500 + 250 * (longPaid - 1));
     }
 
-    // Wall Tap: let berøring med bagenden under drift. Mere ved større vinkel; højst én pr. sekund.
+    // Wall Tap: bagenden rører væggen under drift. Mere ved større vinkel og fart, og et let, kontrolleret
+    // tap giver mest (×1,5 ved 0 m/s ned til ×0,5 ved crash-grænsen). Højst én pr. sekund.
     tapCooldown -= dt;
     if (drifting && impactRear && impactSpeed >= TAP_MIN && impactSpeed <= CRASH_SPEED && tapCooldown <= 0) {
       tapCooldown = TAP_COOLDOWN;
-      trick('Wall Tap', 1000 * clamp(angle / 45, 0.5, 2) * clamp(speedKmh / 60, 0.5, 1.5));
+      const soft = clamp(1.5 - impactSpeed / CRASH_SPEED, 0.5, 1.5);
+      trick('Wall Tap', 1000 * clamp(angle / 45, 0.5, 2) * clamp(speedKmh / 60, 0.5, 1.5) * soft);
     }
   }
 

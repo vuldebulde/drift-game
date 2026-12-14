@@ -22,10 +22,18 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 | Mappe | Kilde | Licens |
 |-------|-------|--------|
 | `car-concept/` | "Car Concept" af Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets – https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
+| `supra-a80/` | "Toyota Supra (A80) 1993" af Lexyc16 – https://sketchfab.com/3d-models/toyota-supra-a80-1993-dd897d7823784bc5893c183c1328e8cb | CC BY-NC 4.0 – http://creativecommons.org/licenses/by-nc/4.0/ (spillet er gratis og privat) |
 
 Ændringer i spillet: nummerpladen er skjult, Khronos-logoet (`Khronos_C.ktx2`) er fjernet fra materialerne,
 glasset er erstattet med et tonet glas uden transmission, og forhjulene er rettet ud.
 Logoet er ikke omfattet af CC BY-licensen og vises aldrig i spillet; filen ligger her kun, fordi modelfilen henviser til den.
+
+Supra-modellen: filen er uændret fra Sketchfab. Ændringer sker, når spillet indlæser den: skaleret til den
+rigtige bils akselafstand (2,55 m), hjulene delt op i fire (de er slået sammen i filen), en løs flade under
+bilen skjult, lakken farvet om og glasset erstattet med tonet glas. Bilmærket (Toyota/Supra) og dækmærket, der
+står præget i dæksidens normal map (Pirelli P Zero), er varemærker og ikke omfattet af licensen – brugt, fordi
+spillet er privat. Baglygte-teksturen er et skærmbillede af en farvepalet med et logo i hjørnet; den del af
+billedet bruges ikke af modellen.
 
 ## Skrifttyper – `fonts/`
 

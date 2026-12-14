@@ -4,7 +4,7 @@ import { createAutoQuality, QUALITY_LEVELS } from './render/quality.js';
 import { createEnvironment } from './render/environment.js';
 import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
-import { CAR_CONCEPT } from './cars/car-concept.js';
+import { SUPRA_A80 } from './cars/supra-a80.js';
 import { loadCarModel } from './cars/load-car-model.js';
 import { createCarView, createPose, copyPose } from './cars/car-view.js';
 import { createVehicle } from './physics/vehicle.js';
@@ -54,7 +54,8 @@ environment.setWet(save.settings.wet);
 
 // ---- Bil og kørsel ----
 const { spawn } = DRIFT_PAD;
-const P = CAR_CONCEPT.physics;
+const CAR = SUPRA_A80;          // bilen, man kører (konceptbilen ligger i cars/car-concept.js)
+const P = CAR.physics;
 const MAX_STEER = P.steering.maxAngleDeg * Math.PI / 180;
 const flat = () => 0;
 
@@ -104,7 +105,7 @@ function applySetting(change) {
   persist();                            // 'assist' læses hvert fysiktrin
 }
 
-loadCarModel(CAR_CONCEPT, gfx).then(model => {
+loadCarModel(CAR, gfx).then(model => {
   car = model;
   if (save.settings.paint && car.paintVariants.includes(save.settings.paint)) car.setPaint(save.settings.paint);
   carView = createCarView(model, P);
@@ -114,7 +115,7 @@ loadCarModel(CAR_CONCEPT, gfx).then(model => {
     paints: car.paintVariants,
     onClose: () => quality.reset(performance.now()),
     credits: [
-      `Car: ${CAR_CONCEPT.credit}`,
+      `Car: ${CAR.credit}`,
       'Skies and asphalt: Poly Haven (CC0)',
       'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
     ],

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { findWheels, fixMaterials, hideNodes, stripTextures } from '../../src/cars/load-car-model.js';
+import { findWheels, fixMaterials, hideNodes, stripTextures, seatOnTires, createPaintSwitcher } from '../../src/cars/load-car-model.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
 
 const mesh = (name, material = new THREE.MeshStandardMaterial()) => {
@@ -155,5 +155,80 @@ describe('stripTextures', () => {
     expect(side.map).toBe(null);
     expect(side.normalMap).toBe(null);
     expect(treadMat.normalMap).toBe(tread);
+  });
+});
+
+describe('seatOnTires', () => {
+  /** Bil, hvis dæk (radius 0,33) svæver `gap` over jorden – som Supra-modellen (1 cm). */
+  function floatingCar(gap) {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 4).translate(0, 0.8, 0)));
+    root.add(body);
+    const wheels = {};
+    for (const [key, x, z] of [['fl', 0.78, 1.25], ['fr', -0.78, 1.25], ['rl', 0.78, -1.3], ['rr', -0.78, -1.3]]) {
+      const steer = new THREE.Object3D();
+      steer.position.set(x, 0.33 + gap, z);
+      const spin = new THREE.Object3D();
+      spin.add(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 32).rotateZ(Math.PI / 2)));
+      steer.add(spin);
+      root.add(steer);
+      wheels[key] = { steer, spin, steerOnly: [] };
+    }
+    return { root, body, wheels };
+  }
+
+  it('lowers the whole car until the tyres touch the road', () => {
+    const { root, body, wheels } = floatingCar(0.0096);
+    const shift = seatOnTires(root, wheels);
+    expect(shift).toBeCloseTo(-0.0096, 4);
+    expect(wheels.fl.steer.position.y).toBeCloseTo(0.33, 4);
+    expect(body.position.y).toBeCloseTo(-0.0096, 4);
+    root.updateMatrixWorld(true);
+    expect(new THREE.Box3().setFromObject(wheels.rr.spin, true).min.y).toBeCloseTo(0, 4);
+  });
+
+  it('also lifts a car whose tyres were modelled sunk into the road', () => {
+    const { root, wheels } = floatingCar(-0.02);
+    expect(seatOnTires(root, wheels)).toBeCloseTo(0.02, 4);
+  });
+});
+
+describe('createPaintSwitcher', () => {
+  const PAINT = {
+    material: 'carpaint',
+    colors: [
+      { name: 'Super Red', color: 0xc8102e, metalness: 0, roughness: 0.35 },
+      { name: 'Black', color: 0x0a0a0c, metalness: 0.2, roughness: 0.3 },
+    ],
+  };
+
+  function paintedCar() {
+    const root = new THREE.Group();
+    const paint = new THREE.MeshPhysicalMaterial({ name: 'carpaint', color: 0xff0000, metalness: 1, roughness: 0.51 });
+    const door = mesh('Door', paint);
+    const hood = mesh('Hood', paint);
+    const tyre = mesh('Tyre', new THREE.MeshStandardMaterial({ name: 'rubber', color: 0x111111 }));
+    root.add(door, hood, tyre);
+    return { root, paint, tyre };
+  }
+
+  it('lists the colours by name in the order of the car file', () => {
+    const { root } = paintedCar();
+    expect(createPaintSwitcher(root, PAINT).names).toEqual(['Super Red', 'Black']);
+  });
+
+  it('repaints every surface that uses the paint material, and only those', () => {
+    const { root, paint, tyre } = paintedCar();
+    createPaintSwitcher(root, PAINT).set('Black');
+    expect(paint.color.getHex()).toBe(0x0a0a0c);
+    expect(paint.metalness).toBeCloseTo(0.2, 6);
+    expect(paint.roughness).toBeCloseTo(0.3, 6);
+    expect(tyre.material.color.getHex()).toBe(0x111111);
+  });
+
+  it('refuses a colour the car does not have', () => {
+    const { root } = paintedCar();
+    expect(() => createPaintSwitcher(root, PAINT).set('Pink')).toThrow(/Pink/);
   });
 });

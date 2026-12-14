@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
+
+function numbersIn(value, path = 'physics', out = []) {
+  if (typeof value === 'number') out.push([path, value]);
+  else if (Array.isArray(value)) value.forEach((v, i) => numbersIn(v, `${path}[${i}]`, out));
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) numbersIn(v, `${path}.${k}`, out);
+  return out;
+}
+
+/** Motorens moment ved `rpm` – lineært mellem kurvens punkter, som i drivetrain.js. */
+function torqueAt(curve, rpm) {
+  if (rpm <= curve[0][0]) return curve[0][1];
+  for (let i = 1; i < curve.length; i++) {
+    const [r0, t0] = curve[i - 1], [r1, t1] = curve[i];
+    if (rpm <= r1) return t0 + (t1 - t0) * (rpm - r0) / (r1 - r0);
+  }
+  return curve.at(-1)[1];
+}
+
+describe.each([CAR_CONCEPT, SUPRA_A80])('$name', car => {
+  const p = car.physics;
+
+  it('puts 45-55 % of the weight on the front axle at rest', () => {
+    const frac = (p.wheelbase - p.frontAxleToCg) / p.wheelbase;
+    expect(frac).toBeGreaterThanOrEqual(0.45);
+    expect(frac).toBeLessThanOrEqual(0.55);
+  });
+
+  it('has only finite, positive numbers in its physics', () => {
+    const nums = numbersIn(p);
+    expect(nums.length).toBeGreaterThan(40);
+    for (const [path, v] of nums) {
+      expect(Number.isFinite(v), path).toBe(true);
+      expect(v, path).toBeGreaterThan(0);
+    }
+  });
+
+  it('has a torque curve sorted by rpm', () => {
+    const rpms = p.engine.torqueCurve.map(([rpm]) => rpm);
+    expect(rpms).toEqual([...rpms].sort((a, b) => a - b));
+    expect(new Set(rpms).size).toBe(rpms.length);
+  });
+
+  it('credits the model and names four wheel groups', () => {
+    expect(car.credit).toMatch(/\(CC BY/);
+    expect(Object.keys(car.model.wheelNodes).sort()).toEqual(['fl', 'fr', 'rl', 'rr']);
+  });
+});
+
+describe('CAR_CONCEPT', () => {
+  it('names the four wheel groups of the model', () => {
+    expect(CAR_CONCEPT.model.wheelNodes).toEqual({ fl: 'WheelFrontL', fr: 'WheelFrontR', rl: 'WheelRearL', rr: 'WheelRearR' });
+    expect(CAR_CONCEPT.name).toBe('Concept Car');
+  });
+});
+
+describe('SUPRA_A80', () => {
+  const p = SUPRA_A80.physics;
+
+  it('makes about 280 PS (206 kW) at the top of its torque curve, like the Japanese 2JZ-GTE', () => {
+    let peak = 0;
+    for (let rpm = p.engine.idleRpm; rpm <= p.engine.redlineRpm; rpm += 25) {
+      peak = Math.max(peak, torqueAt(p.engine.torqueCurve, rpm) * rpm * 2 * Math.PI / 60);
+    }
+    expect(peak / 1000).toBeGreaterThan(200);
+    expect(peak / 1000).toBeLessThan(212);
+  });
+
+  it('runs out of first gear at about 70 km/h', () => {
+    const wheelRpm = p.engine.redlineRpm / (p.gearbox.ratios[0] * p.gearbox.finalDrive);
+    const kmh = wheelRpm * 2 * Math.PI / 60 * p.wheelRadius * 3.6;
+    expect(kmh).toBeGreaterThan(64);
+    expect(kmh).toBeLessThan(74);
+  });
+
+  it('splits its merged wheels by material and paints the carpaint material', () => {
+    expect(SUPRA_A80.model.wheelParts.tire).toBe('rubber.002');
+    expect(SUPRA_A80.model.paint.material).toBe('carpaint');
+    expect(SUPRA_A80.model.paint.colors.length).toBeGreaterThanOrEqual(5);
+  });
+});

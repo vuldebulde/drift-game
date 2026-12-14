@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { splitWheelParts } from './split-wheels.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -97,6 +98,45 @@ export function stripTextures(root, names = []) {
   });
 }
 
+/**
+ * Flytter hele bilen op eller ned, så dækkenes laveste punkt rører jorden (y = 0) – nogle modeller har
+ * hjulene en smule over eller under. Returnerer flytningen i meter.
+ */
+export function seatOnTires(root, wheels) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  for (const w of Object.values(wheels)) box.union(new THREE.Box3().setFromObject(w.spin, true));
+  box.applyMatrix4(root.matrixWorld.clone().invert());
+  const shift = -box.min.y;
+  for (const child of root.children) child.position.y += shift;
+  root.updateMatrixWorld(true);
+  return shift;
+}
+
+/**
+ * Lak for modeller uden lakvarianter: paint = { material, colors: [{ name, color, metalness, roughness }] }.
+ * Alle flader med materialet `paint.material` males om. Returnerer { names, set(name) }.
+ */
+export function createPaintSwitcher(root, paint) {
+  const materials = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [o.material].flat()) if (m?.name === paint.material) materials.add(m);
+  });
+  return {
+    names: paint.colors.map(c => c.name),
+    set(name) {
+      const c = paint.colors.find(p => p.name === name);
+      if (!c) throw new Error(`Ukendt lak: ${name}`);
+      for (const m of materials) {
+        m.color.setHex(c.color);
+        m.metalness = c.metalness;
+        m.roughness = c.roughness;
+      }
+    },
+  };
+}
+
 let loader = null;
 function getLoader(renderer) {
   if (loader) return loader;
@@ -157,6 +197,7 @@ export async function loadCarModel(def, ctx) {
   body.name = 'body';
   body.add(scene);
   root.add(body);
+  if (model.wheelParts) splitWheelParts(root, model.wheelParts, model);   // hjul slået sammen i modellen
   const wheels = findWheels(root, model);
 
   // Flyt alt, så origo ligger i tyngdepunktet (ved jorden).
@@ -165,6 +206,7 @@ export async function loadCarModel(def, ctx) {
   const centerX = (p('fl').x + p('fr').x + p('rl').x + p('rr').x) / 4;
   const cgZ = front - physics.frontAxleToCg * (front - rear) / physics.wheelbase;
   for (const child of root.children) { child.position.x -= centerX; child.position.z -= cgZ; }
+  seatOnTires(root, wheels);
 
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
@@ -182,7 +224,8 @@ export async function loadCarModel(def, ctx) {
     }
   }
 
-  const variants = await prepareVariants(gltf, root, model);
+  const variants = model.paint ? createPaintSwitcher(root, model.paint) : await prepareVariants(gltf, root, model);
+  if (model.paint) variants.set(variants.names[0]);
   return {
     root, body, wheels, measured,
     paintVariants: variants.names,

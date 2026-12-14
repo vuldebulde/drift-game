@@ -7,16 +7,19 @@
 // Målt ved 1440×820 på M5 (stillestående): High 12,7 ms; supersampling 1,5× +11,7 ms; 4× MSAA
 // oven i +2,7 ms; skygger 4096 +0,4 ms. 8× MSAA gav ingen synlig forskel, men +5 ms og dobbelt
 // buffer. Ultras AO- og glød-skala er brøkdele af SKÆRMENS pixels, ikke af det større billede.
-// Low er til Chromebooks (vennerne spiller mest på dem i skolen): 75 % opløsning og ingen MSAA, AO
-// eller glød, et mindre skyggekort og 1k-himle. skyK = største himmel (i k), et niveau henter –
-// en 4k-himmel fylder 128 MB som float-data, en 1k-himmel 8 MB.
+// Low er til Chromebooks (vennerne spiller mest på dem i skolen): højst 0,8 mio. pixels og ingen MSAA,
+// AO eller glød, et mindre skyggekort og 1k-himle. Et pixelloft frem for en fast procent, fordi
+// grafikkortets arbejde følger antallet af pixels: en lille skærm (1366×768) får 87 %, en 1080p-skærm
+// 62 %. skyK = største himmel (i k), et niveau henter – en 4k-himmel fylder 128 MB som float-data, en
+// 1k-himmel 8 MB. fxaa = kantudjævning på det færdige billede (Fast og Low): den fanger også glimt i
+// lakken, som MSAA ikke ser, og koster ét billigt trin.
 
 export const QUALITY_LEVELS = {
-  ultra:  { name: 'Ultra',  supersample: 1.5, samples: 4, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.75, shadowMapSize: 4096, skyK: 4 },
-  high:   { name: 'High',   dpr: 2,    samples: 4, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048, skyK: 4 },
-  normal: { name: 'Normal', dpr: 2,    samples: 2, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048, skyK: 4 },
-  fast:   { name: 'Fast',   dpr: 1.5,  samples: 2, bloom: true,  bloomScale: 0.25, ao: false, aoScale: 0.5, shadowMapSize: 2048, skyK: 2 },
-  low:    { name: 'Low',    dpr: 0.75, samples: 0, bloom: false, bloomScale: 0.25, ao: false, aoScale: 0.5, shadowMapSize: 1024, skyK: 1 },
+  ultra:  { name: 'Ultra',  supersample: 1.5, samples: 4, fxaa: false, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.75, shadowMapSize: 4096, skyK: 4 },
+  high:   { name: 'High',   dpr: 2,    samples: 4, fxaa: false, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048, skyK: 4 },
+  normal: { name: 'Normal', dpr: 2,    samples: 2, fxaa: false, bloom: true,  bloomScale: 0.5,  ao: true,  aoScale: 0.5, shadowMapSize: 2048, skyK: 4 },
+  fast:   { name: 'Fast',   dpr: 1.5,  samples: 2, fxaa: true,  bloom: true,  bloomScale: 0.25, ao: false, aoScale: 0.5, shadowMapSize: 2048, skyK: 2 },
+  low:    { name: 'Low',    pixelBudget: 0.8e6, minRatio: 0.5, samples: 0, fxaa: true, bloom: false, bloomScale: 0.25, ao: false, aoScale: 0.5, shadowMapSize: 1024, skyK: 1 },
 };
 
 // Loft over Ultras pixels: en MacBook i fuld skærm (4320×2796 ≈ 12,1 mio.) får hele 1,5×, mens en
@@ -25,6 +28,16 @@ export const ULTRA_MAX_PIXELS = 12.5e6;
 
 const ORDER = ['high', 'normal', 'fast', 'low'];   // Autos trin nedad
 
+/**
+ * Low's pixelforhold: så mange pixels som loftet tillader, rundet ned til hundrededele. Aldrig flere
+ * end skærmens egne og aldrig under minRatio (en 4K-skærm ville ellers blive helt mudret).
+ * Uden vinduets størrelse regnes med skærmens egne pixels.
+ */
+function budgetRatio(deviceDpr, budget, minRatio, view) {
+  const ratio = view ? Math.floor(Math.sqrt(budget / (view.width * view.height)) * 100) / 100 : deviceDpr;
+  return Math.min(deviceDpr, Math.max(minRatio, ratio));
+}
+
 function supersampledRatio(deviceDpr, factor, view) {
   let ratio = deviceDpr * factor;
   if (view) ratio = Math.min(ratio, Math.floor(Math.sqrt(ULTRA_MAX_PIXELS / (view.width * view.height)) * 100) / 100);
@@ -32,16 +45,19 @@ function supersampledRatio(deviceDpr, factor, view) {
 }
 
 /**
- * Hvad et niveau betyder på en given skærm. view = vinduets størrelse i CSS-pixels; kun Ultra
- * bruger den (til pixelloftet). Kun Ultra tegner flere pixels end skærmen har, men aldrig færre.
+ * Hvad et niveau betyder på en given skærm. view = vinduets størrelse i CSS-pixels; Ultra og Low
+ * bruger den til deres pixellofter. Kun Ultra tegner flere pixels end skærmen har, men aldrig færre.
  */
 export function renderSettings(levelKey, deviceDpr, view = null) {
   const q = QUALITY_LEVELS[levelKey];
-  const pixelRatio = q.supersample ? supersampledRatio(deviceDpr, q.supersample, view) : Math.min(deviceDpr, q.dpr);
+  const pixelRatio = q.supersample ? supersampledRatio(deviceDpr, q.supersample, view)
+    : q.pixelBudget ? budgetRatio(deviceDpr, q.pixelBudget, q.minRatio, view)
+    : Math.min(deviceDpr, q.dpr);
   const ofScreen = q.supersample ? deviceDpr / pixelRatio : 1;   // effekterne følger skærmen, ikke billedet
   return {
     pixelRatio,
     samples: q.samples,
+    fxaa: q.fxaa,
     bloom: q.bloom,
     bloomScale: q.bloomScale * ofScreen,
     ao: q.ao,

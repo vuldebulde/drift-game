@@ -60,9 +60,29 @@ describe('renderSettings', () => {
 });
 
 describe('Low', () => {
-  it('renders at 75 % resolution with no MSAA, AO or glow, a 1024 shadow map and 1k skies', () => {
-    expect(renderSettings('low', 1)).toMatchObject({ pixelRatio: 0.75, samples: 0, ao: false, bloom: false, shadowMapSize: 1024, skyK: 1 });
-    expect(renderSettings('low', 2).pixelRatio).toBe(0.75);
+  it('has no MSAA, AO or glow, a 1024 shadow map and 1k skies', () => {
+    expect(renderSettings('low', 1, { width: 1366, height: 768 })).toMatchObject({ samples: 0, ao: false, bloom: false, shadowMapSize: 1024, skyK: 1 });
+  });
+
+  it('keeps Low under 0.8 million pixels: sharper on a small Chromebook screen, lighter on a big one', () => {
+    expect(renderSettings('low', 1, { width: 1366, height: 768 }).pixelRatio).toBe(0.87);
+    expect(renderSettings('low', 1, { width: 1920, height: 1080 }).pixelRatio).toBe(0.62);
+    expect(renderSettings('low', 2, { width: 1440, height: 900 }).pixelRatio).toBe(0.78);
+    for (const [w, h, dpr] of [[1366, 768, 1], [1920, 1080, 1], [1440, 900, 2], [1280, 720, 1.25]]) {
+      const r = renderSettings('low', dpr, { width: w, height: h }).pixelRatio;
+      expect(w * h * r * r).toBeLessThanOrEqual(0.8e6);
+    }
+  });
+
+  it("never draws Low above the screen's own pixels, nor below half resolution", () => {
+    expect(renderSettings('low', 1, { width: 800, height: 600 }).pixelRatio).toBe(1);
+    expect(renderSettings('low', 1, { width: 3840, height: 2160 }).pixelRatio).toBe(0.5);
+  });
+
+  it('smooths edges with FXAA on Fast and Low only', () => {
+    const view = { width: 1366, height: 768 };
+    for (const k of ['fast', 'low']) expect(renderSettings(k, 1, view).fxaa).toBe(true);
+    for (const k of ['ultra', 'high', 'normal']) expect(renderSettings(k, 1, view).fxaa).toBe(false);
   });
 
   it('Fast uses 2k skies; Normal, High and Ultra the full ones, all with glow', () => {

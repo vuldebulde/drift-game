@@ -171,7 +171,9 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     dtIn.throttle = throttle;
     dtIn.clutchPedal = ctl.clutch ?? 0;
     dtIn.wheelOmegaDriven = wheels[2].omega;
-    dtIn.groundOmega = vLong / R;
+    // Automatgearet vælger efter bilens fart – hele farten, ikke kun den fremad: ellers skifter det ned
+    // midt i en drift (48° ved 66 km/t er kun 44 km/t fremad) og jager mellem 1. og 2. gear.
+    dtIn.groundOmega = (vLong < 0 ? -speed : speed) / R;
     dtIn.shiftUp = first && !!ctl.shiftUp;
     dtIn.shiftDown = first && !!ctl.shiftDown;
     dtIn.auto = !!ctl.autoGear;

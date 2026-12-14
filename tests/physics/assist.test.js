@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ASSIST_LEVELS, computeAssist } from '../../src/physics/assist.js';
 import { createVehicle } from '../../src/physics/vehicle.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
 
 const P = CAR_CONCEPT.physics;
 const MAX = P.steering.maxAngleDeg * Math.PI / 180;
@@ -136,7 +137,10 @@ describe('computeAssist', () => {
   });
 });
 
-describe('assist with the car', () => {
+describe.each([
+  ['Concept Car', CAR_CONCEPT.physics],
+  ['Supra A80', SUPRA_A80.physics],
+])('assist with the car: %s', (_, car) => {
   const controls = (o = {}) => ({
     throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
     autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
@@ -147,7 +151,7 @@ describe('assist with the car', () => {
    * 'ease' = spilleren doserer (fuld gas under 30°, mindre over). Returnerer glidevinkler og længste drift.
    */
   function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
-    const v = createVehicle(P, { x: 0, z: 0, yaw: 0 });
+    const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
     v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
     let timer = 0, cut = false, max = 0, run = 0, longest = 0;
     const samples = [];
@@ -157,7 +161,7 @@ describe('assist with the car', () => {
       const angle = Math.abs(v.state.driftAngle);
       const raw = entry ? 0.6 : 0, handbrake = entry ? 1 : 0;
       const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
-      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, P, cut);
+      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, car, cut);
       timer = a.initiationTimer;
       cut = a.powerCut;
       v.step(DT, controls({

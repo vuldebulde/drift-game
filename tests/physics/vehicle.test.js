@@ -120,6 +120,16 @@ describe('vehicle', () => {
     expect(loose).toBeGreaterThan(normal + 10);
   });
 
+  it('the automatic gearbox does not shift down just because the car is sideways (48° slide at 66 km/h)', () => {
+    const v = createVehicle(P, ORIGIN);
+    v.reset(ORIGIN, kmh(66), 2);
+    const slide = 48 * Math.PI / 180;           // fremad er +z; farten peger 48° ud til siden
+    v.state.vx = kmh(66) * Math.sin(slide);
+    v.state.vz = kmh(66) * Math.cos(slide);
+    v.step(DT, controls({ throttle: 1, autoGear: true }), flat);
+    expect(v.drivetrain.gear).toBe(2);
+  });
+
   it('reset picks a gear the automatic gearbox keeps (no shift on the first step)', () => {
     for (const k of [30, 50, 80, 120]) {
       const v = createVehicle(P, ORIGIN);

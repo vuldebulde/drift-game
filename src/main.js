@@ -1,6 +1,6 @@
 // Opstart og spil-løkke: input → drift-hjælp → fysik (fast 120 Hz) → bil-visning → kamera → render.
 import { createRenderer } from './render/renderer.js';
-import { createAutoQuality, QUALITY_LEVELS } from './render/quality.js';
+import { createAutoQuality, guessStartLevel, QUALITY_LEVELS } from './render/quality.js';
 import { createEnvironment } from './render/environment.js';
 import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
@@ -25,7 +25,11 @@ const app = document.getElementById('app');
 const hud = document.getElementById('hud');
 
 const gfx = createRenderer(app);
-const quality = createAutoQuality();      // standarder: 1 s vinduer, fanger også hak (se quality.js)
+// Standarder: 1 s vinduer, fanger også hak (se quality.js). Auto starter på et gæt ud fra computeren,
+// så en Chromebook starter på Low i stedet for at hente 4k-himlen og hakke sig ned.
+const quality = createAutoQuality({
+  startLevel: guessStartLevel({ userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency, memoryGb: navigator.deviceMemory }),
+});
 
 const track = buildTrack(DRIFT_PAD, gfx);
 gfx.scene.add(track);
@@ -37,15 +41,21 @@ const hudView = createHud(hud);
 const save = loadSave();
 const persist = () => saveGame(save);
 
-/** Et kvalitetsniveau gælder både billedet og solens skyggekort (Ultra har et større). */
+/**
+ * Et kvalitetsniveau gælder billedet, solens skyggekort og gløden. Auto bruger også denne, så den
+ * rører ikke himlen: en ny himmel midt i en kørsel ville give et hak.
+ */
 function applyLevel(level) {
-  environment.setShadowMapSize(gfx.applyQuality(level).shadowMapSize);
+  const q = gfx.applyQuality(level);
+  environment.setShadowMapSize(q.shadowMapSize);
+  environment.setBloomAllowed(q.bloom);
 }
 
-/** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. */
+/** Kvalitet fra indstillingerne: 'auto' lader Auto styre, ellers et fast niveau. Sætter også himlens størrelse til næste indlæsning. */
 function applyQualitySetting() {
   quality.setManual(save.settings.quality === 'auto' ? null : save.settings.quality);
   applyLevel(quality.level);
+  environment.setSkySize(QUALITY_LEVELS[quality.level].skyK);
   quality.reset(performance.now());
 }
 applyQualitySetting();
@@ -103,7 +113,10 @@ syncSound();
 function applySetting(change) {
   Object.assign(save.settings, change);
   if ('gearbox' in change) ctl.autoGear = change.gearbox !== 'manual';
-  if ('quality' in change) applyQualitySetting();
+  if ('quality' in change) {
+    applyQualitySetting();
+    setTime(save.settings.time);        // spillerens eget valg henter himlen i den nye størrelse (gratis, hvis den er den samme)
+  }
   if ('time' in change) setTime(change.time);
   if ('wet' in change) environment.setWet(change.wet);
   if ('paint' in change && car) car.setPaint(change.paint);

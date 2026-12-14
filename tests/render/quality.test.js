@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QUALITY_LEVELS, ULTRA_MAX_PIXELS, createAutoQuality, renderSettings } from '../../src/render/quality.js';
+import { QUALITY_LEVELS, ULTRA_MAX_PIXELS, createAutoQuality, renderSettings, guessStartLevel } from '../../src/render/quality.js';
 
 // Simulerer `frames` billeder jævnt fordelt over `ms` millisekunder fra `start`.
 function runWindow(auto, start, ms, fps) {
@@ -54,7 +54,43 @@ describe('renderSettings', () => {
       expect(cost('high')).toBeLessThanOrEqual(cost('ultra'));
       expect(cost('normal')).toBeLessThanOrEqual(cost('high'));
       expect(cost('fast')).toBeLessThanOrEqual(cost('normal'));
+      expect(cost('low')).toBeLessThanOrEqual(cost('fast'));
     }
+  });
+});
+
+describe('Low', () => {
+  it('renders at 75 % resolution with no MSAA, AO or glow, a 1024 shadow map and 1k skies', () => {
+    expect(renderSettings('low', 1)).toMatchObject({ pixelRatio: 0.75, samples: 0, ao: false, bloom: false, shadowMapSize: 1024, skyK: 1 });
+    expect(renderSettings('low', 2).pixelRatio).toBe(0.75);
+  });
+
+  it('Fast uses 2k skies; Normal, High and Ultra the full ones, all with glow', () => {
+    expect(renderSettings('fast', 2)).toMatchObject({ bloom: true, skyK: 2 });
+    for (const k of ['normal', 'high', 'ultra']) {
+      expect(renderSettings(k, 2, { width: 1440, height: 820 })).toMatchObject({ bloom: true, skyK: 4 });
+    }
+  });
+});
+
+describe('guessStartLevel', () => {
+  it('starts a Chromebook on Low', () => {
+    const ua = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    expect(guessStartLevel({ userAgent: ua, cores: 8, memoryGb: 8 })).toBe('low');
+  });
+
+  it('starts 2 GB on Low, and 4 GB or 4 cores on Fast', () => {
+    expect(guessStartLevel({ cores: 8, memoryGb: 2 })).toBe('low');
+    expect(guessStartLevel({ cores: 8, memoryGb: 4 })).toBe('fast');
+    expect(guessStartLevel({ cores: 4 })).toBe('fast');
+  });
+
+  it('starts strong or unknown computers on High (Safari and Firefox do not tell the memory)', () => {
+    const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+    expect(guessStartLevel({ userAgent: safari, cores: 10 })).toBe('high');
+    expect(guessStartLevel({ cores: 12, memoryGb: 8 })).toBe('high');
+    expect(guessStartLevel({})).toBe('high');
+    expect(guessStartLevel()).toBe('high');
   });
 });
 
@@ -159,12 +195,21 @@ describe('createAutoQuality', () => {
     expect(QUALITY_LEVELS[auto.level].name).toBe('Ultra');
   });
 
-  it('never drops below fast', () => {
+  it('steps High → Normal → Fast → Low and never below Low', () => {
     const auto = createAutoQuality(opts);
     auto.reset(0);
     let t = 0;
     for (let i = 0; i < 12; i++) t = runWindow(auto, t, 2000, 10).end;
+    expect(auto.level).toBe('low');
+  });
+
+  it('Auto starts at the guessed level, a manual level beats it, and leaving manual goes back to it', () => {
+    const auto = createAutoQuality({ ...opts, startLevel: 'low' });
+    expect(auto.level).toBe('low');
+    auto.setManual('fast');
     expect(auto.level).toBe('fast');
+    auto.setManual(null);
+    expect(auto.level).toBe('low');
   });
 
   it('drops when many frames miss the screen refresh, even if the average stays above 50 fps', () => {
@@ -226,7 +271,7 @@ describe('createAutoQuality', () => {
 describe('player-facing names', () => {
   it('are in English', async () => {
     const { QUALITY_LEVELS } = await import('../../src/render/quality.js');
-    expect(Object.values(QUALITY_LEVELS).map(q => q.name)).toEqual(['Ultra', 'High', 'Normal', 'Fast']);
+    expect(Object.values(QUALITY_LEVELS).map(q => q.name)).toEqual(['Ultra', 'High', 'Normal', 'Fast', 'Low']);
     const { DRIFT_PAD } = await import('../../src/tracks/drift-pad.js');
     expect(DRIFT_PAD.name).toBe('Drift Pad');
   });

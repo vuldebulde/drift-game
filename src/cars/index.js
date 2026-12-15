@@ -13,3 +13,20 @@ export const DRIVABLE = {
 export function carById(id) {
   return Object.hasOwn(DRIVABLE, id) ? DRIVABLE[id] : null;
 }
+
+/** Grafikniveauer, hvor Auto vælger bilernes Light-udgave. */
+const LIGHT_LEVELS = new Set(['low', 'fast']);
+
+/**
+ * Bilens udgave ud fra indstillingen Car detail ('auto' | 'high' | 'light') og det grafikniveau, der
+ * gælder, når bilen hentes. Kaldes kun ved indlæsning: Auto-grafik, der skruer ned, skifter ikke bilen.
+ */
+export function carDetailFor(setting, qualityLevel) {
+  if (setting === 'high' || setting === 'light') return setting;
+  return LIGHT_LEVELS.has(qualityLevel) ? 'light' : 'high';
+}
+
+/** Filen til bilens udgave ('high' | 'light'). */
+export function modelUrl(def, detail) {
+  return def.model.files[detail] ?? def.model.files.high;
+}

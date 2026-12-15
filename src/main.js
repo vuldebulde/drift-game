@@ -4,8 +4,9 @@ import { createAutoQuality, guessStartLevel, QUALITY_LEVELS } from './render/qua
 import { createEnvironment } from './render/environment.js';
 import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
-import { SUPRA_A80 } from './cars/supra-a80.js';
+import { carById, carDetailFor, modelUrl } from './cars/index.js';
 import { loadCarModel } from './cars/load-car-model.js';
+import { disposeModel } from './cars/dispose-model.js';
 import { createCarView, createPose, copyPose } from './cars/car-view.js';
 import { createVehicle } from './physics/vehicle.js';
 import { createFixedStepper } from './physics/fixed-step.js';
@@ -68,7 +69,8 @@ environment.setWet(save.settings.wet);
 
 // ---- Bil og kørsel ----
 const { spawn } = DRIFT_PAD;
-const CAR = SUPRA_A80;          // bilen, man kører (konceptbilen ligger i cars/car-concept.js)
+// Bilen, man kører. `?car=ae86-trueno` vælger en anden kørbar bil (kun til udvikling, indtil garagen kommer).
+const CAR = carById(new URLSearchParams(location.search).get('car')) ?? carById('supra-a80');
 const P = CAR.physics;
 const MAX_STEER = P.steering.maxAngleDeg * Math.PI / 180;
 const flat = () => 0;
@@ -92,6 +94,8 @@ scorer.state.money = save.money;
 scorer.state.totalPoints = save.totalPoints;
 let carView = null;
 let car = null;
+let carDetail = null;                   // udgaven, der vises nu: 'high' eller 'light'
+let carLoad = 0;                        // tæller: kun den nyeste indlæsning må komme i scenen
 let menu = null;                        // pausemenuen laves, når bilen (og dens lakvarianter) er indlæst
 let fps = 60;
 
@@ -119,16 +123,54 @@ function applySetting(change) {
   if ('time' in change) setTime(change.time);
   if ('wet' in change) environment.setWet(change.wet);
   if ('paint' in change && car) car.setPaint(change.paint);
+  if ('carDetail' in change && car) {
+    const detail = carDetailFor(save.settings.carDetail, quality.level);
+    if (detail === carDetail) carLoad++;  // den viste udgave passer; en igangværende indlæsning må ikke vises
+    else loadCar(detail).catch(err => carNotLoaded(err, detail));
+  }
   if ('sound' in change) syncSound();
   persist();                            // 'assist' læses hvert fysiktrin
 }
 
-loadCarModel(CAR, gfx).then(model => {
+/**
+ * Sætter en indlæst model ind i stedet for den gamle i samme billede: samme sted, samme lak.
+ * Den gamle tages ud og frigives, så der aldrig ligger to biler i scenen.
+ */
+function showModel(model, detail) {
+  if (save.settings.paint && model.paintVariants.includes(save.settings.paint)) model.setPaint(save.settings.paint);
+  const view = createCarView(model, P);
+  view.sync(prev, curr, 1);
+  const old = car;
   car = model;
-  if (save.settings.paint && car.paintVariants.includes(save.settings.paint)) car.setPaint(save.settings.paint);
-  carView = createCarView(model, P);
-  carView.sync(prev, curr, 1);
+  carView = view;
+  carDetail = detail;
   gfx.scene.add(model.root);
+  if (old) disposeModel(old.root);
+  window.__game.car = model;
+}
+
+/** Henter bilen i udgaven `detail`. Er et nyere valg kommet imens, kasseres den (resultat null). */
+function loadCar(detail) {
+  const n = ++carLoad;
+  return loadCarModel(CAR, gfx, modelUrl(CAR, detail)).then(model => {
+    if (n !== carLoad) { disposeModel(model.root); return null; }
+    showModel(model, detail);
+    quality.reset(performance.now());     // indlæsningen gav et hak – Auto må ikke skrue ned af den grund
+    return model;
+  }, err => {
+    if (n !== carLoad) return null;       // et nyere valg overtog: fejlen betyder intet
+    throw err;
+  });
+}
+
+function carNotLoaded(err, detail) {
+  console.error(`Bilens ${detail}-udgave kunne ikke indlæses:`, err);
+  const name = d => (d === 'high' ? 'High' : 'Light');
+  hudView.showError(`The ${name(detail)} car could not be loaded. You are still driving the ${name(carDetail)} one.`);
+}
+
+loadCar(carDetailFor(save.settings.carDetail, quality.level)).then(model => {
+  if (!model) return;
   menu = createPauseMenu(hud, save.settings, applySetting, {
     paints: car.paintVariants,
     onClose: () => quality.reset(performance.now()),
@@ -139,9 +181,7 @@ loadCarModel(CAR, gfx).then(model => {
       'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
     ],
   });
-  window.__game.car = model;
   window.__game.menu = menu;
-  quality.reset(performance.now());
 }).catch(err => {
   // Uden bil er der intet at køre – sig det i stedet for at vise en tom bane uden forklaring.
   console.error('Bilen kunne ikke indlæses:', err);

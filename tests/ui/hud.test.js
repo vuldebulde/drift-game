@@ -158,7 +158,7 @@ describe('createHud: errors', () => {
 });
 
 describe('createPauseMenu', () => {
-  const settings = { assist: 'high', gearbox: 'auto', quality: 'auto', time: 'sunset', wet: false, sound: true, paint: null };
+  const settings = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null };
   let changes, menu;
   beforeEach(() => {
     changes = [];
@@ -203,6 +203,21 @@ describe('createPauseMenu', () => {
     root.innerHTML = '';
     createPauseMenu(root, { ...settings, quality: 'low' }, () => {}, { paints: ['Red'] });
     expect(root.querySelector('[data-hint="quality"]').textContent).toMatch(/^For Chromebooks\./);
+  });
+
+  it('has a Car detail row after Graphics with Auto, High and Light, each explained', () => {
+    const rows = [...root.querySelectorAll('[data-group]')].map(r => r.dataset.group);
+    expect(rows.indexOf('carDetail')).toBe(rows.indexOf('quality') + 1);
+    expect(root.querySelector('[data-group="carDetail"] .menu-label').textContent).toBe('Car detail');
+    const labels = [...root.querySelectorAll('[data-group="carDetail"] button')].map(b => b.textContent);
+    expect(labels).toEqual(['Auto', 'High', 'Light']);
+    const hint = () => root.querySelector('[data-hint="carDetail"]').textContent;
+    expect(hint()).toBe('Picks Light on slower computers and High on faster ones.');
+    button('carDetail', 'High').click();
+    expect(hint()).toBe('Sharpest cars up close. Bigger downloads and harder on weak laptops.');
+    button('carDetail', 'Light').click();
+    expect(hint()).toBe('Loads fast and runs smooth on Chromebooks. A little less detail up close.');
+    expect(changes).toEqual([{ carDetail: 'high' }, { carDetail: 'light' }]);
   });
 
   it('covers gearbox, quality, time, asphalt, paint and sound', () => {

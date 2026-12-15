@@ -11,7 +11,7 @@ function fakeStorage(initial = {}) {
 }
 const DEFAULTS = {
   version: 1, money: 0, totalPoints: 0,
-  settings: { assist: 'high', gearbox: 'auto', quality: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
+  settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
 };
 
 describe('loadSave', () => {
@@ -33,15 +33,25 @@ describe('loadSave', () => {
   it('replaces only the invalid fields', () => {
     const raw = {
       version: 99, money: -5, totalPoints: 4321,
-      settings: { assist: 'mega', gearbox: 'manual', quality: 'turbo', time: 'night', wet: 'ja', sound: false, paint: 7 },
+      settings: { assist: 'mega', gearbox: 'manual', quality: 'turbo', carDetail: 'ultra', time: 'night', wet: 'ja', sound: false, paint: 7 },
     };
     expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify(raw) }))).toEqual({
       version: 1, money: 0, totalPoints: 4321,
-      settings: { assist: 'high', gearbox: 'manual', quality: 'auto', time: 'night', wet: false, sound: false, paint: null },
+      settings: { assist: 'high', gearbox: 'manual', quality: 'auto', carDetail: 'auto', time: 'night', wet: false, sound: false, paint: null },
     });
     expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify({ money: 'abc', totalPoints: Infinity }) })).money).toBe(0);
     expect(loadSave(fakeStorage({ [SAVE_KEY]: '{"money": 1e400}' })).money).toBe(0);
     expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify({ money: 12.7 }) })).money).toBe(12);
+  });
+
+  it('gives an old save without Car detail "auto" and keeps everything else', () => {
+    const old = {
+      version: 1, money: 3210, totalPoints: 32100,
+      settings: { assist: 'medium', gearbox: 'manual', quality: 'low', time: 'night', wet: true, sound: false, paint: 'Super Red' },
+    };
+    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify(old) }))).toEqual({
+      ...old, settings: { ...old.settings, carDetail: 'auto' },
+    });
   });
 
   it('survives storage that cannot be read at all', () => {
@@ -56,7 +66,7 @@ describe('saveGame', () => {
     const s = fakeStorage();
     const data = {
       version: 1, money: 8421, totalPoints: 84210,
-      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', time: 'day', wet: true, sound: false, paint: 'Pearly Swirly' },
+      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false, paint: 'Pearly Swirly' },
     };
     expect(saveGame(data, s)).toBe(true);
     expect(loadSave(s)).toEqual(data);

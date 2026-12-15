@@ -14,6 +14,12 @@ const GROUPS = [
       fast: 'No soft shadows, lower resolution and smaller skies. For older laptops.',
       low: 'For Chromebooks. Smoothest, but softer picture, no glow or soft shadows.',
     } },
+  { key: 'carDetail', label: 'Car detail', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']],
+    hints: {
+      auto: 'Picks Light on slower computers and High on faster ones.',
+      high: 'Sharpest cars up close. Bigger downloads and harder on weak laptops.',
+      light: 'Loads fast and runs smooth on Chromebooks. A little less detail up close.',
+    } },
   { key: 'time', label: 'Time of day', options: [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['studio', 'Studio']] },
   { key: 'wet', label: 'Asphalt', options: [[false, 'Dry'], [true, 'Wet']] },
   { key: 'paint', label: 'Paint', options: [] },           // fyldes med bilens lakvarianter

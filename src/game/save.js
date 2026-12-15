@@ -7,13 +7,14 @@ const CHOICES = {
   assist: ['high', 'medium', 'low', 'off'],
   gearbox: ['auto', 'manual'],
   quality: ['auto', 'ultra', 'high', 'normal', 'fast', 'low'],
+  carDetail: ['auto', 'high', 'light'],   // bilens udgave (High eller Light); Auto følger grafikniveauet
   time: ['day', 'sunset', 'night', 'studio'],
 };
 
 export function defaultSave() {
   return {
     version: 1, money: 0, totalPoints: 0,
-    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
+    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
   };
 }
 

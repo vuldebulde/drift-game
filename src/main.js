@@ -11,6 +11,7 @@ import { DRIVABLE, carById, carDetailFor, modelUrl, creditLines } from './cars/i
 import { loadCarModel } from './cars/load-car-model.js';
 import { disposeModel } from './cars/dispose-model.js';
 import { createModelSlot } from './cars/model-slot.js';
+import { createCarStage } from './cars/car-stage.js';
 import { createCarView, createPose, copyPose } from './cars/car-view.js';
 import { createVehicle } from './physics/vehicle.js';
 import { createFixedStepper } from './physics/fixed-step.js';
@@ -18,6 +19,7 @@ import { computeAssist } from './physics/assist.js';
 import { createInput, speedSteerFactor } from './input/input.js';
 import { createCameraRig } from './game/camera-rig.js';
 import { createScorer, BANK_AFTER } from './game/scoring.js';
+import { createDriveSession } from './game/drive-session.js';
 import { loadSave, saveGame, STARTER_CAR } from './game/save.js';
 import { createGarage } from './game/garage-state.js';
 import { checkAdminCode, unlockAll } from './game/admin.js';
@@ -104,7 +106,6 @@ function preloadSky() {
 
 // ---- Bilen, der vises (den eneste bilmodel i hukommelsen) ----
 
-const keyOf = (id, detail) => `${id}|${detail}`;
 const otherDetail = d => (d === 'high' ? 'light' : 'high');
 const detailName = d => (d === 'high' ? 'High' : 'Light');
 
@@ -121,16 +122,7 @@ const slot = createModelSlot({
   },
 });
 let placed = null;                      // { model, def, view }: bilen i scenen
-let wanted = null;                      // id på den bil, der sidst blev bedt om
 const REST = createPose();              // bilen i hvile (udstillingsgulvet)
-
-/** Den viste bil: { id, detail, model } eller null. */
-function shown() {
-  const c = slot.current;
-  if (!c) return null;
-  const [id, detail] = c.key.split('|');
-  return { id, detail, model: c.model };
-}
 
 /** Sætter en hentet model i scenen: lak, bil-visning og placering (udstillingsgulvet eller fysikken). */
 function place(model, def) {
@@ -143,28 +135,16 @@ function place(model, def) {
   quality.reset(performance.now());     // indlæsningen gav et hak – Auto må ikke skrue ned af den grund
 }
 
-/**
- * Henter bilen `id` og viser den. Er den allerede vist, beholdes udgaven (Auto, der har skruet ned,
- * skifter ikke bilen); ellers vælger Car detail udgaven. Biler uden model giver et tomt gulv.
- * → model, eller null hvis et nyere valg overtog.
- */
-function showCar(id, { detail } = {}) {
-  const def = carById(id);
-  wanted = id;
-  if (!def) {
-    slot.clear();
-    return Promise.resolve(null);
-  }
-  const cur = shown();
-  const want = detail ?? (cur?.id === id ? cur.detail : carDetailFor(save.settings.carDetail, quality.level));
-  const job = loading.track(`Loading ${def.name}`);
-  return slot.show(keyOf(id, want), (l, t) => job.progress(l, t))
-    .finally(() => job.done())
-    .then(model => {
-      if (model) place(model, def);
-      return model;
-    });
-}
+// Hvilken bil og udgave der hentes, når man klikker, går videre eller skifter Car detail (car-stage.js).
+const stage = createCarStage({
+  slot,
+  carById,
+  detailFor: () => carDetailFor(save.settings.carDetail, quality.level),
+  track: label => loading.track(label),
+  place,
+});
+const shown = () => stage.shown();
+const showCar = (id, opts) => stage.show(id, opts);
 
 /** Den valgte bil. Fejler den ønskede udgave, prøves den anden én gang, før fejlen vises. */
 function showSelected() {
@@ -180,7 +160,7 @@ function showSelected() {
 function carFailed(def, err) {
   console.error(`${def.name} kunne ikke hentes:`, err);
   hudView.showNotice(`${def.name} could not be loaded. Check your connection and try again.`);
-  if (wanted === def.id && shown()?.id !== def.id) slot.clear();
+  if (stage.wanted === def.id && shown()?.id !== def.id) slot.clear();
 }
 
 // ---- Kørsel ----
@@ -207,6 +187,7 @@ const ctl = {
 let assistTimer = 0;
 let assistPowerCut = false;              // High-hjælpens gas-afbrydelse husker sin tilstand
 const scorer = createScorer();           // POINTS_PER_DOLLAR point = $1 (rating.js)
+const session = createDriveSession(save, scorer);   // pengene ind i Freestyle og ud igen
 let fps = 60;
 
 function resetCar() {
@@ -218,12 +199,9 @@ function resetCar() {
   rig.snap();
 }
 
-/** Combo'en bankes (fx når man forlader banen) og pengene gemmes. */
+/** Combo'en bankes (når man forlader banen) og pengene gemmes – kun hvis kørslen faktisk startede. */
 function bankAndSave() {
-  scorer.bankNow();
-  save.money = scorer.state.money;
-  save.totalPoints = scorer.state.totalPoints;
-  persist();
+  if (session.end()) persist();
 }
 
 // ---- Lyd ----
@@ -271,15 +249,20 @@ function applySetting(change) {
   persist();                                        // 'assist' læses hvert fysiktrin
 }
 
-/** Car detail er skiftet: hent den viste bil igen. Fejler det, beholdes den viste, og valget sættes tilbage. */
+/**
+ * Car detail er skiftet: bilen, man sidst bad om (også én, der stadig hentes), hentes i den nye udgave.
+ * Fejler det, beholdes den viste bil, og valget sættes tilbage.
+ */
 function changeDetail(previous) {
-  const cur = shown();
-  if (!cur) return;
+  const def = carById(stage.wanted);
+  if (!def) return;                     // tomt gulv (en bil uden model): intet at hente igen
   const detail = carDetailFor(save.settings.carDetail, quality.level);
-  showCar(cur.id, { detail }).catch(err => {
+  stage.reload(detail).catch(err => {
     console.error(`Bilens ${detail}-udgave kunne ikke hentes:`, err);
-    const still = shown()?.detail ?? cur.detail;
-    hudView.showNotice(`The ${detailName(detail)} car could not be loaded. You still have the ${detailName(still)} one.`);
+    const cur = shown();
+    if (cur?.id === def.id) {
+      hudView.showNotice(`The ${detailName(detail)} car could not be loaded. You still have the ${detailName(cur.detail)} one.`);
+    } else carFailed(def, err);         // bilen var ikke kommet frem endnu: som et mislykket klik
     save.settings.carDetail = previous;
     pauseMenu.setValue('carDetail', previous);
     settingsMenu.setValue('carDetail', previous);
@@ -442,8 +425,7 @@ const screens = createScreens({
       tireFx.setCar(P);
       audio.setEngineSound(def.engineSound ?? null);
       ctl.autoGear = save.settings.gearbox !== 'manual';
-      scorer.state.money = save.money;
-      scorer.state.totalPoints = save.totalPoints;
+      session.begin();
       pauseMenu.setPaints(car.model.paintVariants, save.cars[def.id]?.paint ?? null);
 
       showroom.setVisible(false);
@@ -613,7 +595,7 @@ gfx.renderer.setAnimationLoop(() => {
 
 // Til test/udvikling
 window.__game = {
-  gfx, quality, environment, track, input, rig, scorer, save, hud: hudView, tireFx, audio, screens, slot, showroom,
+  gfx, quality, environment, track, input, rig, scorer, save, hud: hudView, tireFx, audio, screens, slot, stage, showroom,
   turntable, garage,
   get vehicle() { return vehicle; },
   get car() { return placed?.model ?? null; },

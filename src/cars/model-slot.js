@@ -13,6 +13,8 @@ export function createModelSlot({ load, dispose }) {
 
   return {
     get current() { return current; },
+    /** Nøglen på den nyeste hentning, mens den kører; null, når intet hentes, eller et nyere valg overtog. */
+    get pending() { return loading?.request === request ? loading.key : null; },
 
     show(key, onProgress) {
       // Samme bil, som allerede hentes (et klik på feltet og så Drive): del hentningen.

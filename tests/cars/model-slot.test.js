@@ -105,6 +105,20 @@ describe('createModelSlot', () => {
     expect(disposed).toEqual(['model-a', 'model-b']);
   });
 
+  it('pending is the key of the newest load while it runs, and null once it lands or is replaced', async () => {
+    const { slot, pending } = t;
+    expect(slot.pending).toBeNull();
+    const a = slot.show('a');
+    expect(slot.pending).toBe('a');
+    pending[0].ok('model-a');
+    await a;
+    expect(slot.pending).toBeNull();
+    slot.show('b');
+    expect(slot.pending).toBe('b');
+    slot.show('a');                                   // tilbage til den viste: b droppes
+    expect(slot.pending).toBeNull();
+  });
+
   it('passes the progress callback on to the loader', () => {
     const { slot, pending } = t;
     const seen = [];

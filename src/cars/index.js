@@ -2,12 +2,14 @@
 
 import { AE86_TRUENO } from './ae86-trueno.js';
 import { SUPRA_A80 } from './supra-a80.js';
+import { NISSAN_180SX } from './180sx.js';
 import { S13 } from './s13.js';
 import { S14 } from './s14.js';
 
 /** id → bil-definition, billigste først. */
 export const DRIVABLE = {
   [AE86_TRUENO.id]: AE86_TRUENO,
+  [NISSAN_180SX.id]: NISSAN_180SX,
   [S13.id]: S13,
   [S14.id]: S14,
   [SUPRA_A80.id]: SUPRA_A80,

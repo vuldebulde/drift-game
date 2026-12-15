@@ -3,9 +3,11 @@
 //
 // Version 2 (del 2b) har ejede biler, den valgte bil, lak pr. bil og admin. En gemning uden version 2 er
 // fra del 1 (version 1) og opgraderes: penge, point og indstillinger bevares, og alle starter med AE86'en.
+// Nummerpladen (`plate`, del 2c) kom til uden ny version: mangler den, får man standarden "DRIFT".
 
 import { CATALOG } from '../cars/catalog.js';
 import { START_MONEY } from './rating.js';
+import { DEFAULT_PLATE, plateOrDefault } from './plate-text.js';
 
 export const SAVE_KEY = 'driftgame.save.v1';
 /** Startbilen: gratis, ejes altid og kan ikke sælges. */
@@ -23,7 +25,7 @@ const CHOICES = {
 export function defaultSave() {
   return {
     version: 2, money: START_MONEY, totalPoints: 0,
-    ownedCars: [STARTER_CAR], selectedCar: STARTER_CAR, cars: {}, admin: false,
+    ownedCars: [STARTER_CAR], selectedCar: STARTER_CAR, cars: {}, admin: false, plate: DEFAULT_PLATE,
     settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true },
   };
 }
@@ -64,6 +66,7 @@ function readV2(raw, out) {
     }
   }
   if (typeof raw.admin === 'boolean') out.admin = raw.admin;
+  out.plate = plateOrDefault(raw.plate);
 }
 
 export function loadSave(storage) {

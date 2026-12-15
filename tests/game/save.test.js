@@ -13,7 +13,7 @@ function fakeStorage(initial = {}) {
 const SETTINGS = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true };
 const DEFAULTS = {
   version: 2, money: START_MONEY, totalPoints: 0,
-  ownedCars: ['ae86-trueno'], selectedCar: 'ae86-trueno', cars: {}, admin: false,
+  ownedCars: ['ae86-trueno'], selectedCar: 'ae86-trueno', cars: {}, admin: false, plate: 'DRIFT',
   settings: SETTINGS,
 };
 const stored = raw => fakeStorage({ [SAVE_KEY]: JSON.stringify(raw) });
@@ -117,12 +117,34 @@ describe('loadSave', () => {
   });
 });
 
+describe('the license plate', () => {
+  it('starts new players on the DRIFT plate', () => {
+    expect(defaultSave().plate).toBe('DRIFT');
+    expect(loadSave(fakeStorage()).plate).toBe('DRIFT');
+  });
+
+  it('keeps a saved plate and cleans a bad one', () => {
+    expect(loadSave(stored({ ...DEFAULTS, plate: 'vuld3' })).plate).toBe('VULD3');
+    expect(loadSave(stored({ ...DEFAULTS, plate: 99 })).plate).toBe('DRIFT');
+    expect(loadSave(stored({ ...DEFAULTS, plate: 'x'.repeat(50) })).plate).toBe('XXXXXXXX');
+  });
+
+  it('gives old saves (v1, and v2 without plate) the DRIFT plate and loses nothing else', () => {
+    const { plate, ...withoutPlate } = { ...DEFAULTS, money: 999, ownedCars: ['ae86-trueno', 'supra-a80'] };
+    expect(plate).toBe('DRIFT');
+    expect(loadSave(stored(withoutPlate))).toEqual({ ...withoutPlate, plate: 'DRIFT' });
+    const v1 = loadSave(stored(V1));
+    expect(v1.plate).toBe('DRIFT');
+    expect(v1.totalPoints).toBe(32100);
+  });
+});
+
 describe('saveGame', () => {
   it('round-trips: save → load gives the same data', () => {
     const s = fakeStorage();
     const data = {
       version: 2, money: 8421, totalPoints: 84210,
-      ownedCars: ['ae86-trueno', 'supra-a80'], selectedCar: 'supra-a80', cars: { 'supra-a80': { paint: 'Pearly Swirly' } }, admin: true,
+      ownedCars: ['ae86-trueno', 'supra-a80'], selectedCar: 'supra-a80', cars: { 'supra-a80': { paint: 'Pearly Swirly' } }, admin: true, plate: 'AE86 GO',
       settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false },
     };
     expect(saveGame(data, s)).toBe(true);

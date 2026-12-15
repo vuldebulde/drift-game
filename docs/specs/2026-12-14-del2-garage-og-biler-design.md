@@ -258,6 +258,17 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 2. **En plade, vi selv sætter på, pr. bil (koordinater i bilens fil).** Den er ens på alle biler, men kræver håndplacering på 14 biler, og modellens egen plade skal skjules. **Bruges kun som reserve** for en model uden plade.
 3. **Teksten bages ind i teksturen, når bil-scriptet kører.** Den er udelukket, fordi spilleren skriver teksten i spillet.
 
+### 5.12 Kamera tættere på (godkendt af dig 2026-12-15)
+
+- **Hvorfor:** bilerne så for små ud på banen. Kameraet stod 8,4 m bag bilen, og bilen fyldte kun ca. 12 % af skærmens bredde.
+- **Valgt (variant C fra prøven i browseren):** jagtkameraet står **5,4 m** bag bilen og **1,8 m** oppe, sigter på **0,6 m** over bilens midte, og linsen går fra **52°** i stilstand til **62°** ved 160 km/t. Bilen fylder så ca. 26 % af bredden og står fri af speedometeret. Motorhjelms-kameraet er uændret.
+
+**Tilgange:**
+
+1. **Valgt: kameraet tættere på og en lidt bredere linse.** Bilen bliver cirka dobbelt så stor uden at blive "pustet op".
+2. **Kun en bredere linse på samme afstand.** Den er fravalgt, fordi en bred linse tæt på bilen forvrænger dens nærmeste ende (det står allerede som note i `camera-rig.js`).
+3. **En indstilling for kameraafstand (Near/Far).** Den er ikke valgt nu. Den kan komme senere, hvis nogen savner det gamle kamera.
+
 ## 6. Teknisk design (forslag til den, der bygger)
 
 - **Skærme:** `main.js` får en lille tilstandsmaskine (`menu` → `garage` → `freestyle`). Render-løkken kører hele tiden. Hver skærm bestemmer, hvad der er i scenen, hvor kameraet står, og om input styrer bilen.
@@ -300,6 +311,7 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 9. R34'en kører med firehjulstræk og kan stadig drifte på High drift-hjælp.
 10. High holder 60 billeder/sek på din Mac med den tungeste bil.
 11. Man kan skrive sin egen nummerplade i garagen, og den sidder for og bag på alle ens biler.
+12. På banen fylder bilen ca. en fjerdedel af skærmens bredde (kamera C).
 
 ## 9. Åbent punkt (dit)
 

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ASSIST_LEVELS, computeAssist } from '../../src/physics/assist.js';
+import { ASSIST_LEVELS, computeAssist, powerRatio } from '../../src/physics/assist.js';
 import { createVehicle } from '../../src/physics/vehicle.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+import { DRIVABLE } from '../../src/cars/index.js';
+import { AE86_TRUENO } from '../../src/cars/ae86-trueno.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
 
 const P = CAR_CONCEPT.physics;
@@ -137,9 +139,49 @@ describe('computeAssist', () => {
   });
 });
 
+describe('help for cars too weak to hold a slide on their own', () => {
+  const AE86 = AE86_TRUENO.physics, SUPRA = SUPRA_A80.physics;
+  const weak = powerRatio(AE86) / 1.2;
+
+  it('measures the pull in 2nd gear against the rear grip: the Supra has power to spare, the AE86 does not', () => {
+    expect(powerRatio(SUPRA)).toBeGreaterThan(1.2);
+    expect(powerRatio(SUPRA)).toBeLessThan(1.35);
+    expect(powerRatio(CAR_CONCEPT.physics)).toBeGreaterThan(1.2);
+    expect(powerRatio(AE86)).toBeGreaterThan(0.9);
+    expect(powerRatio(AE86)).toBeLessThan(0.97);
+    expect(powerRatio({ frontAxleToCg: 0, wheelbase: 0 })).toBe(Infinity);   // ingen motor: ingen hjælp
+  });
+
+  it('high: loosens the rear of a weak car while it slides on the throttle', () => {
+    const r = computeAssist(car({ driftAngle: 20 }), 0, 1, 0, 'high', MAX, 0, DT, AE86, false);
+    expect(r.rearGripFactor).toBeCloseTo(weak, 9);
+    const supra = computeAssist(car({ driftAngle: 20 }), 0, 1, 0, 'high', MAX, 0, DT, SUPRA, false);
+    expect(supra.rearGripFactor).toBe(1);
+  });
+
+  it('leaves a weak car alone in a grip corner, off the throttle and below High', () => {
+    expect(computeAssist(car({ driftAngle: 3 }), 0, 1, 0, 'high', MAX, 0, DT, AE86, false).rearGripFactor).toBe(1);
+    expect(computeAssist(car({ driftAngle: 20 }), 0, 0.3, 0, 'high', MAX, 0, DT, AE86, false).rearGripFactor).toBe(1);
+    for (const level of ['medium', 'low', 'off']) {
+      expect(computeAssist(car({ driftAngle: 20 }), 0, 1, 0, level, MAX, 0, DT, AE86, false).rearGripFactor).toBe(1);
+    }
+  });
+
+  it('high: the handbrake kick is stronger in a weak car', () => {
+    const r = computeAssist(car(), 0, 1, 1, 'high', MAX, 0, DT, AE86, false);
+    expect(r.rearGripFactor).toBeCloseTo(0.75 * weak, 9);
+  });
+
+  it('high: cuts the power of a weak car at 45° instead of 50°, so holding the throttle cannot drift forever', () => {
+    expect(computeAssist(car({ driftAngle: 47 }), 0, 1, 0, 'high', MAX, 0, DT, AE86, false).powerCut).toBe(true);
+    expect(computeAssist(car({ driftAngle: 47 }), 0, 1, 0, 'high', MAX, 0, DT, SUPRA, false).powerCut).toBe(false);
+    expect(computeAssist(car({ driftAngle: 43 }), 0, 1, 0, 'high', MAX, 0, DT, AE86, false).powerCut).toBe(false);
+  });
+});
+
 describe.each([
   ['Concept Car', CAR_CONCEPT.physics],
-  ['Supra A80', SUPRA_A80.physics],
+  ...Object.values(DRIVABLE).map(c => [c.name, c.physics]),
 ])('assist with the car: %s', (_, car) => {
   const controls = (o = {}) => ({
     throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
@@ -147,7 +189,7 @@ describe.each([
   });
 
   /**
-   * 0,4 s håndbremse med styring ind i svinget, derefter ingen styring. Gassen: 'hold' = fuld gas hele tiden,
+   * 0,4 s håndbremse og 0,6 s styring ind i svinget, derefter ingen styring. Gassen: 'hold' = fuld gas hele tiden,
    * 'ease' = spilleren doserer (fuld gas under 30°, mindre over). Returnerer glidevinkler og længste drift.
    */
   function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
@@ -159,7 +201,7 @@ describe.each([
       const t = i * DT;
       const entry = t < 0.4;
       const angle = Math.abs(v.state.driftAngle);
-      const raw = entry ? 0.6 : 0, handbrake = entry ? 1 : 0;
+      const raw = t < 0.6 ? 0.6 : 0, handbrake = entry ? 1 : 0;
       const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
       const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, car, cut);
       timer = a.initiationTimer;

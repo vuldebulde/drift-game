@@ -65,6 +65,23 @@ describe('findWheels', () => {
     expect(rim.getWorldQuaternion(new THREE.Quaternion()).angleTo(rimBefore)).toBeGreaterThan(0.9);
   });
 
+  it('steers a brake caliper that sits beside the wheel group (steerNodes), without spinning it', () => {
+    const { root, body } = fakeCar();
+    const caliper = mesh('WheelFrontLCaliper');
+    caliper.position.set(0.9, 0.384, 1.48);
+    body.add(caliper);
+    root.updateMatrixWorld(true);
+    const before = caliper.getWorldPosition(new THREE.Vector3());
+    const { fl } = findWheels(root, { ...CAR_CONCEPT.model, steerNodes: { fl: 'WheelFrontLCaliper' } });
+    expect(isInside(caliper, fl.steer)).toBe(true);
+    expect(isInside(caliper, fl.spin)).toBe(false);
+    expect(fl.steerOnly).toContain(caliper);
+    fl.spin.rotation.x = 1;
+    root.updateMatrixWorld(true);
+    expect(isInside(caliper, fl.spin)).toBe(false);
+    expect(before.z).toBeCloseTo(1.48, 6);
+  });
+
   it('moves the wheels out of the body and pivots them at the wheel centre', () => {
     const { root, body } = fakeCar();
     const wheels = findWheels(root, CAR_CONCEPT.model);

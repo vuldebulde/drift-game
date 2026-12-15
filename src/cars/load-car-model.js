@@ -14,6 +14,7 @@ const STRIPPED_COLOR = 0x161616;   // mørk gummi/plast, når en farvetekstur fj
  * Flytter de fire hjulgrupper ud af karosseriet og op under `root`, hver i sin egen
  * styre-node (drejer om lodret akse) med en rotations-node indeni (drejer om akslen).
  * Dele hvis navn slutter på `nonRotatingSuffix` (bremsekaliberen) styrer med, men roterer ikke.
+ * `steerNodes` ({ fl: 'FL_Caliper', … }) gør det samme for noder, der ligger uden for hjulgruppen.
  * Returnerer { fl, fr, rl, rr }: { steer, spin, steerOnly }.
  */
 export function findWheels(root, model) {
@@ -31,7 +32,14 @@ export function findWheels(root, model) {
     steer.add(spin);
     root.add(steer);
 
-    const steerOnly = group.children.filter(c => c.name.endsWith(model.nonRotatingSuffix));
+    const suffix = model.nonRotatingSuffix;
+    const steerOnly = suffix ? group.children.filter(c => c.name.endsWith(suffix)) : [];
+    const extraName = model.steerNodes?.[key];
+    if (extraName) {
+      const extra = root.getObjectByName(extraName);
+      if (!extra) throw new Error(`Styre-delen "${extraName}" findes ikke i bilmodellen`);
+      steerOnly.push(extra);
+    }
     spin.attach(group);                                 // attach bevarer placeringen i verden
     for (const part of steerOnly) steer.attach(part);
 
@@ -177,12 +185,12 @@ async function prepareVariants(gltf, root, model) {
 }
 
 /**
- * Indlæser bilen. `root` har origo i tyngdepunktet ved jorden (x = midten, z = tyngdepunktet),
+ * Indlæser bilen fra `url` (standard: High-udgaven). `root` har origo i tyngdepunktet ved jorden (x = midten, z = tyngdepunktet),
  * og fronten peger mod +z. `body` er karosseriet, som kan rulle/nikke uafhængigt af hjulene.
  */
-export async function loadCarModel(def, ctx) {
+export async function loadCarModel(def, ctx, url = def.model.files.high) {
   const { model, physics } = def;
-  const gltf = await getLoader(ctx.renderer).loadAsync(model.url);
+  const gltf = await getLoader(ctx.renderer).loadAsync(url);
   const scene = gltf.scene;
   scene.scale.setScalar(model.scale);
   scene.rotation.y += model.yawOffset;

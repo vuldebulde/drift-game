@@ -7,10 +7,10 @@
  */
 
 export const ASSIST_LEVELS = {
-  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50 },
-  medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity },
-  low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity },
-  off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity },
+  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 } },
+  medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity, weakCarHelp: null },
+  low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity, weakCarHelp: null },
+  off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity, weakCarHelp: null },
 };
 
 const DEG = Math.PI / 180;
@@ -28,6 +28,33 @@ const THROTTLE_KICK_SPEED = 30 / 3.6;
 const POWER_CUT_FACTOR = 0.2;
 const POWER_CUT_RELEASE_DEG = 5;
 const LIFT_THROTTLE = 0.2;
+// Hjælp til svage biler (kun High): en bil, der ikke selv har kraft til at holde baghjulene glidende,
+// får baggrebet sænket, mens den glider på gassen – som om den havde kraften. Biler med kraft nok
+// (Supraen, konceptbilen) får faktor 1 og mærker intet. Til gengæld tager gas-afbrydelsen kraften
+// tidligere (weakCarHelp.powerCutDeg), ellers finder en hjulpet bil en ligevægt lige under 50° og
+// drifter af sig selv, så længe man holder gassen.
+const HELP_FROM_DEG = 5;
+const G = 9.81;
+const ratios = new WeakMap();
+
+/**
+ * Bilens kraft til at holde en drift: trækkraften i 2. gear ved motorens største moment delt med
+ * baghjulenes greb, når bilen holder stille. Over ca. 1,2 kan bilen selv; Supraen ≈ 1,27, AE86'en ≈ 0,93.
+ * En bil uden motor-data (fx en ren geometri i testene) giver Infinity: ingen hjælp.
+ */
+export function powerRatio(car) {
+  if (!car?.engine) return Infinity;
+  let r = ratios.get(car);
+  if (r === undefined) {
+    const peak = Math.max(...car.engine.torqueCurve.map(([, nm]) => nm));
+    const { ratios: gears, finalDrive, efficiency } = car.gearbox;
+    const pull = peak * gears[1] * finalDrive * efficiency / car.wheelRadius;
+    const rearGrip = car.mass * G * (car.frontAxleToCg / car.wheelbase) * car.tire.mu * car.tire.muRearFactor;
+    r = pull / rearGrip;
+    ratios.set(car, r);
+  }
+  return r;
+}
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -39,7 +66,8 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * initiationTimer: > 0 = grebstabet kører, 0 = klar, < 0 = brugt; venter på at
  * spilleren slipper (så et holdt håndbremse-tryk kun giver ét spark).
  *
- * car: bilens geometri ({ frontAxleToCg, wheelbase }) – fx CAR_CONCEPT.physics.
+ * car: bilens fysik (fx CAR_CONCEPT.physics). Geometrien ({ frontAxleToCg, wheelbase }) bruges til modstyringen,
+ * motor, gearkasse og dæk til hjælpen til svage biler (se powerRatio).
  * powerCut: forrige trins `powerCut` (gas-afbrydelsen husker sin tilstand). Ganges throttleFactor på gassen.
  */
 export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSteerRad,
@@ -78,13 +106,17 @@ export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSt
   } else if (trigger && a.initiation > 0) {
     timer = INITIATION_TIME;
   }
-  const rearGripFactor = timer > 0 ? 1 - a.initiation : 1;
+  const slide = Math.abs(betaDeg);
+  const help = a.weakCarHelp;
+  const weak = help ? Math.min(1, powerRatio(car) / help.targetRatio) : 1;
+  const helping = weak < 1 && (timer > 0 || (slide > HELP_FROM_DEG && throttle > 0.5));
+  const rearGripFactor = (timer > 0 ? 1 - a.initiation : 1) * (helping ? weak : 1);
 
   let cut = powerCut;
-  const slide = Math.abs(betaDeg);
+  const cutDeg = weak < 1 ? help.powerCutDeg : a.powerCutDeg;
   if (cut) {
     if (throttle < LIFT_THROTTLE || slide < POWER_CUT_RELEASE_DEG) cut = false;
-  } else if (slide > a.powerCutDeg && throttle > 0.5) {
+  } else if (slide > cutDeg && throttle > 0.5) {
     cut = true;
   }
   const throttleFactor = cut ? POWER_CUT_FACTOR : 1;

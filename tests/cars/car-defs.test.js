@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+import { DRIVABLE } from '../../src/cars/index.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
+import { CATALOG } from '../../src/cars/catalog.js';
+import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { decodeWav } from '../../scripts/engine-sound/wav.js';
 
@@ -21,7 +24,7 @@ function torqueAt(curve, rpm) {
   return curve.at(-1)[1];
 }
 
-describe.each([CAR_CONCEPT, SUPRA_A80])('$name', car => {
+describe.each([CAR_CONCEPT, ...Object.values(DRIVABLE)])('$name', car => {
   const p = car.physics;
 
   it('puts 45-55 % of the weight on the front axle at rest', () => {
@@ -110,5 +113,26 @@ describe('SUPRA_A80', () => {
       const seconds = wav.channels[0].length / wav.sampleRate;
       expect(Math.max(...sound.loops.map(l => l.end))).toBeLessThanOrEqual(seconds + 1e-6);
     });
+  });
+});
+
+/** Motorens største effekt i PS ud fra momentkurven (kW = Nm · o/min / 9549). */
+const peakPs = curve => Math.max(...curve.map(([rpm, nm]) => (nm * rpm) / 9549)) * 1.3596;
+
+describe.each(Object.values(DRIVABLE))('drivable: $name', car => {
+  const entry = CATALOG.find(c => c.id === car.id);
+
+  it('stands in the car list with the same name, power (±5 %) and weight (±3 %)', () => {
+    expect(entry).toBeDefined();
+    expect(car.name).toBe(entry.name);
+    expect(Math.abs(peakPs(car.physics.engine.torqueCurve) / entry.powerHp - 1)).toBeLessThan(0.05);
+    expect(Math.abs(car.physics.mass / entry.weightKg - 1)).toBeLessThan(0.03);
+  });
+
+  it('has a High and a Light model file', () => {
+    for (const detail of ['high', 'light']) {
+      const file = car.model.files[detail].replace(/^\//, 'public/');
+      expect(existsSync(file), file).toBe(true);
+    }
   });
 });

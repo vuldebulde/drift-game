@@ -28,7 +28,10 @@ export const SUPRA_A80 = {
   },
 
   model: {
-    url: `${BASE}assets/cars/supra-a80/supra-a80.glb`,
+    files: {
+      high: `${BASE}assets/cars/supra-a80/supra-a80-high.glb`,
+      light: `${BASE}assets/cars/supra-a80/supra-a80-light.glb`,
+    },
     scale: 0.3204,
     yawOffset: 0,                  // fronten peger mod +z efter Sketchfabs z-op → y-op
     wheelNodes: { fl: 'WheelFL', fr: 'WheelFR', rl: 'WheelRL', rr: 'WheelRR' },

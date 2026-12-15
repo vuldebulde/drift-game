@@ -6,8 +6,12 @@
 
 import { CATALOG } from '../cars/catalog.js';
 
-/** Fingeraftrykket af den normaliserede kode (hex), eller null, så længe der ikke er valgt en kode. */
-export const ADMIN_HASH = null;
+/**
+ * Fingeraftrykket af den normaliserede kode (hex). Skift koden: lav fingeraftrykket af det nye ord med små
+ * bogstaver og sæt det ind her (det gamle ord holder så op med at virke):
+ *   node -e "console.log(require('crypto').createHash('sha256').update('nytord').digest('hex'))"
+ */
+export const ADMIN_HASH = 'e605527776bcecd81b791a8b54c8a0abd956bbe032abe95d77eb89b537fc0b21';
 
 /** Så mange penge kan admin højst give sig selv. */
 export const MAX_ADMIN_MONEY = 10_000_000;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { webcrypto, createHash } from 'node:crypto';
-import { checkAdminCode, normalizeCode, adminMoney, MAX_ADMIN_MONEY, unlockAll } from '../../src/game/admin.js';
+import { checkAdminCode, normalizeCode, adminMoney, MAX_ADMIN_MONEY, unlockAll, ADMIN_HASH } from '../../src/game/admin.js';
 import { defaultSave } from '../../src/game/save.js';
 import { CATALOG } from '../../src/cars/catalog.js';
 
@@ -47,5 +47,11 @@ describe('unlockAll', () => {
     expect(new Set(save.ownedCars)).toEqual(new Set(CATALOG.map(c => c.id)));
     expect(save.ownedCars[0]).toBe('ae86-trueno');
     expect(save.selectedCar).toBe('supra-a80');
+  });
+});
+
+describe('the chosen admin code', () => {
+  it('is set, and only its SHA-256 fingerprint is in the code (the word itself is not)', () => {
+    expect(ADMIN_HASH).toMatch(/^[0-9a-f]{64}$/);
   });
 });

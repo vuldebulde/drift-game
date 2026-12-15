@@ -286,7 +286,7 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 
 ## 9. Åbent punkt (dit)
 
-- **Admin-koden** mangler. Den skal først bruges, når admin bygges (trin 3 i §7).
+- ~~**Admin-koden** mangler.~~ Valgt af dig 2026-12-15. Kun fingeraftrykket står i `src/game/admin.js`, og ordet kan skiftes senere (vejledningen står ved linjen).
 
 ## 10. Op til den, der bygger
 

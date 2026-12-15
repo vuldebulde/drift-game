@@ -23,6 +23,15 @@ describe('planRatios', () => {
     expect(kept(r)).toBeLessThanOrEqual(60000 * 1.001);
   });
 
+  it('also matches a weight against the mesh materials, for models whose meshes are only numbered', () => {
+    const numbered = [
+      { name: 'Object_0', materials: ['BMW_PAINT'], triangles: 100000 },
+      { name: 'Object_1', materials: ['BMW_PLASTIC'], triangles: 100000 },
+    ];
+    const r = planRatios(numbered, 60000, { PLASTIC: 0.5 });
+    expect(r.get('Object_1')).toBeCloseTo(0.5 * r.get('Object_0'), 5);
+  });
+
   it('leaves small meshes alone', () => {
     expect(planRatios(meshes, 60000).get('CarBody_Trueno_0')).toBe(1);
   });

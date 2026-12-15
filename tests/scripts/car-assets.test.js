@@ -10,6 +10,7 @@ const CARS = [
   { id: 'supra-a80', nodes: [], paint: 'carpaint', plate: 'numberplate' },
   { id: 'mx5-na', nodes: [], paint: 'Material.002' },
   { id: '180sx', nodes: [], paint: 'body_paint', plate: 'number_tex' },
+  { id: 'm3-e30', nodes: [], paint: 'BMW_E30_M3_PAINT' },
   { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
   { id: 's14', nodes: ['Object_40', 'Object_43'], paint: 'Material.003', plate: 'Material.020' },
 ];

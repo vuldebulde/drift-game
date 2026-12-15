@@ -142,6 +142,22 @@ export function applyPlate(root, plate, materialFor = plateMaterial) {
   return targets.length;
 }
 
+/**
+ * Retter enkelte egenskaber på navngivne materialer: `tweaks` = { materialnavn: { egenskab: værdi } }. Til det,
+ * som omsætningen fra Sketchfab ikke rammer, fx en metallisk baglygte-linse, der skulle have været glas.
+ */
+export function tuneMaterials(root, tweaks = {}) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [o.material].flat()) {
+      const t = m && Object.hasOwn(tweaks, m.name) ? tweaks[m.name] : null;
+      if (!t) continue;
+      Object.assign(m, t);
+      m.needsUpdate = true;
+    }
+  });
+}
+
 /** Skjuler noder ud fra deres glTF-navn (GLTFLoader erstatter fx mellemrum med _). */
 export function hideNodes(root, names = []) {
   const wanted = new Set(names.flatMap(n => [n, THREE.PropertyBinding.sanitizeNodeName(n)]));
@@ -243,6 +259,7 @@ async function prepareVariants(gltf, root, model) {
       }
       stripTextures(root, model.hideTextures);
       fixMaterials(root, model.glassMaterials, model.glassOpacity);
+      tuneMaterials(root, model.materialTweaks);
     },
   };
 }
@@ -261,6 +278,7 @@ export async function loadCarModel(def, ctx, url = def.model.files.high, onProgr
   hideNodes(scene, model.hideNodes);
   stripTextures(scene, model.hideTextures);
   fixMaterials(scene, model.glassMaterials, model.glassOpacity);
+  tuneMaterials(scene, model.materialTweaks);
 
   const root = new THREE.Group();
   root.name = def.id;

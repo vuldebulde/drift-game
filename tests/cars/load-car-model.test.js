@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { findWheels, fixMaterials, hideNodes, stripTextures, seatOnTires, createPaintSwitcher, applyPlate } from '../../src/cars/load-car-model.js';
+import { findWheels, fixMaterials, tuneMaterials, hideNodes, stripTextures, seatOnTires, createPaintSwitcher, applyPlate } from '../../src/cars/load-car-model.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
 
 const mesh = (name, material = new THREE.MeshStandardMaterial()) => {
@@ -156,6 +156,32 @@ describe('fixMaterials', () => {
     expect(lens.material.map).toBe(map);
     expect(lens.material.transmission).toBe(0);
     expect(glass.material.color.getHex()).toBe(0x0e1216);
+  });
+});
+
+describe('tuneMaterials', () => {
+  it('sets the given properties on every material with that name, and leaves the others alone', () => {
+    const lens = new THREE.MeshPhysicalMaterial({ name: 'Lens', metalness: 1, opacity: 0.25, transparent: true });
+    const reflector = new THREE.MeshStandardMaterial({ name: 'Reflector', emissiveIntensity: 10 });
+    const paint = new THREE.MeshStandardMaterial({ name: 'Paint', metalness: 1 });
+    const root = new THREE.Group();
+    for (const m of [lens, reflector, paint]) root.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), [lens, paint]));
+    const version = lens.version;
+
+    tuneMaterials(root, { Lens: { metalness: 0, opacity: 0.85 }, Reflector: { emissiveIntensity: 0.3 } });
+
+    expect(lens.metalness).toBe(0);
+    expect(lens.opacity).toBe(0.85);
+    expect(lens.version).toBeGreaterThan(version);   // needsUpdate
+    expect(reflector.emissiveIntensity).toBe(0.3);
+    expect(paint.metalness).toBe(1);
+  });
+
+  it('does nothing without tweaks', () => {
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'Lens' })));
+    expect(() => tuneMaterials(root)).not.toThrow();
   });
 });
 

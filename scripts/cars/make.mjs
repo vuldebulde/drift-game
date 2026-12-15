@@ -63,7 +63,11 @@ async function makeVariant(io, cfg, name, variant) {
 
   let doc = await read();
   const inst0 = instances(doc);
-  const meshes = doc.getRoot().listMeshes().map(m => ({ name: m.getName(), triangles: meshCost(m, inst0) }));
+  const meshes = doc.getRoot().listMeshes().map(m => ({
+    name: m.getName(),
+    materials: m.listPrimitives().map(p => p.getMaterial()?.getName() ?? ''),
+    triangles: meshCost(m, inst0),
+  }));
   const before = docTriangles(doc);
   if (before > variant.budget) {
     // Nogle meshes kan ikke slankes så langt som planlagt (sømme i UV'erne låser dem). De står fast på

@@ -7,14 +7,18 @@
 
 const SMALL = 500;   // trekanter – mindre end dette slankes ikke
 
-/** Vægten for det første mønster i `weights`, der står i navnet (ellers 1). */
-function weightFor(name, weights) {
-  const hit = Object.keys(weights).find(pattern => name.includes(pattern));
+/**
+ * Vægten for det første mønster i `weights`, der står i meshets navn eller i et af dets materialer (ellers 1).
+ * Materialerne tæller med, fordi nogle modeller kun har nummererede meshes (Object_0, Object_1 …).
+ */
+function weightFor(mesh, weights) {
+  const names = [mesh.name, ...(mesh.materials ?? [])];
+  const hit = Object.keys(weights).find(pattern => names.some(n => n.includes(pattern)));
   return hit === undefined ? 1 : weights[hit];
 }
 
 /**
- * meshes = [{ name, triangles }]; budget = største antal trekanter i alt; weights = { mønster: vægt }.
+ * meshes = [{ name, triangles, materials? }]; budget = største antal trekanter i alt; weights = { mønster: vægt }.
  * Returnerer Map navn → ratio (0–1): hvor stor en del af meshets trekanter, der skal blive.
  */
 export function planRatios(meshes, budget, weights = {}) {
@@ -25,7 +29,7 @@ export function planRatios(meshes, budget, weights = {}) {
     return ratios;
   }
   const small = meshes.filter(m => m.triangles < SMALL);
-  const large = meshes.filter(m => m.triangles >= SMALL).map(m => ({ ...m, w: weightFor(m.name, weights) }));
+  const large = meshes.filter(m => m.triangles >= SMALL).map(m => ({ ...m, w: weightFor(m, weights) }));
   const room = budget - small.reduce((sum, m) => sum + m.triangles, 0);
   const keptAt = s => large.reduce((sum, m) => sum + m.triangles * Math.min(1, m.w * s), 0);
 

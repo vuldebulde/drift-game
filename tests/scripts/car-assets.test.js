@@ -9,6 +9,7 @@ const CARS = [
   { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary', plate: 'LicensePlate' },
   { id: 'supra-a80', nodes: [], paint: 'carpaint', plate: 'numberplate' },
   { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
+  { id: 's14', nodes: ['Object_40', 'Object_43'], paint: 'Material.003', plate: 'Material.020' },
 ];
 
 let io;

@@ -25,6 +25,7 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 | `ae86-trueno/` | "Toyota AE86 Sprinter Trueno Zenki" af Martin Trafas – https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9 | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `supra-a80/` | "Toyota Supra (A80) 1993" af Lexyc16 – https://sketchfab.com/3d-models/toyota-supra-a80-1993-dd897d7823784bc5893c183c1328e8cb | CC BY-NC 4.0 – http://creativecommons.org/licenses/by-nc/4.0/ (spillet er gratis, uden reklamer og donationer) |
 | `s13/` | "1992 Nissan Silvia S13" af bagged_ls – https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
+| `s14/` | "Nissan 200SX Silvia S14" af Lexyc16 – https://sketchfab.com/3d-models/nissan-200sx-silvia-s14-f2a917a924734a89a020e7f970e55e7c | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 
 Ændringer i spillet: nummerpladen er skjult, Khronos-logoet (`Khronos_C.ktx2`) er fjernet fra materialerne,
 glasset er erstattet med et tonet glas uden transmission, og forhjulene er rettet ud.

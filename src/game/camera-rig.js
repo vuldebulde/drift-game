@@ -2,17 +2,19 @@
 // Bruger kun kameraets position/lookAt/fov, så det kan testes uden three.js.
 
 const DEG = Math.PI / 180;
-// Smal linse langt væk: 60–72° på 6,5 m pustede bilens nære ende op ("deform" bil). 48° på 8,4 m
-// giver samme bilstørrelse på skærmen med naturlige proportioner.
-const DISTANCE = 8.4;
-const HEIGHT = 2.6;
-const LOOK_HEIGHT = 0.9;
+// Kamera C (2026-12-15): 8,4 m bag bilen og 48° gjorde bilen for lille (ca. 12 % af skærmens bredde).
+// Nu 5,4 m bag og 1,8 m oppe med en lidt bredere linse (52–62°): bilen fylder ca. 26 % af bredden.
+// En meget bred linse tæt på (60–72° på 6,5 m) pustede bilens nære ende op, derfor er linsen kun lidt bredere.
+// Kameraet sigter lavt (0,6 m), så bilen står højere i billedet og fri af speedometeret.
+const DISTANCE = 5.4;
+const HEIGHT = 1.8;
+const LOOK_HEIGHT = 0.6;
 const DRIFT_FOLLOW = 0.5;          // hvor meget kameraet drejer med mod hastigheden (0 = heading, 1 = velocity)
 const MAX_DRIFT_FOLLOW_DEG = 80;   // spins svinger ikke kameraet rundt på siden
 // Over 90° kører bilen mere baglæns end sidelæns: drejet aftager mod 0 ved 180°, så kameraet står bag
 // bilen, når man bakker, og ikke springer fra side til side, når vinklen skifter fra +180° til −180°.
-const FOV_MIN = 48, FOV_MAX = 58, FOV_SPEED = 160 / 3.6;
-const HOOD_EXTRA_FOV = 12;          // motorhjelmen ser ikke bilen, så den må gerne være vidvinkel
+const FOV_MIN = 52, FOV_MAX = 62, FOV_SPEED = 160 / 3.6;
+const HOOD_EXTRA_FOV = 8;           // motorhjelmen ser ikke bilen: 60–70° som før kamera C
 const POS_RATE = 6, LOOK_RATE = 12; // fjeder-udglatning (1/s)
 const HOOD = { forward: 1.1, height: 1.08, look: 30 };
 

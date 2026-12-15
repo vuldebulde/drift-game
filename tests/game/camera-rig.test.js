@@ -13,11 +13,12 @@ function fakeCamera() {
 }
 
 describe('chaseTarget', () => {
-  it('sits 8.4 m behind and 2.6 m above a parked car (narrow lens, so the car is not bulged)', () => {
+  it('sits 5.4 m behind and 1.8 m above a parked car, aiming 0.6 m up (camera C: the car fills about a quarter of the width)', () => {
     const { position, lookAt } = chaseTarget({ x: 3, z: 5, yaw: 0 }, { x: 0, z: 0 }, 0);
     expect(position.z).toBeLessThan(5);
-    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(8.4, 9);
-    expect(position.y).toBeCloseTo(2.6, 9);
+    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(5.4, 9);
+    expect(position.y).toBeCloseTo(1.8, 9);
+    expect(lookAt.y).toBeCloseTo(0.6, 9);
     expect(position.x).toBeCloseTo(3, 9);
     expect(lookAt.z).toBeGreaterThan(position.z);
   });
@@ -56,16 +57,16 @@ describe('createCameraRig when reversing', () => {
     const rig = createCameraRig(cam);
     rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0.05, z: -8 }, 8);
     expect(Math.abs(cam.position.x)).toBeLessThan(0.5);
-    expect(cam.position.z).toBeCloseTo(-8.4, 1);
+    expect(cam.position.z).toBeCloseTo(-5.4, 1);
   });
 });
 
 describe('fovForSpeed', () => {
-  it('goes from 48° at rest to 58° at 160 km/h and no further', () => {
-    expect(fovForSpeed(0)).toBe(48);
-    expect(fovForSpeed(80 / 3.6)).toBeCloseTo(53, 9);
-    expect(fovForSpeed(160 / 3.6)).toBe(58);
-    expect(fovForSpeed(300 / 3.6)).toBe(58);
+  it('goes from 52° at rest to 62° at 160 km/h and no further', () => {
+    expect(fovForSpeed(0)).toBe(52);
+    expect(fovForSpeed(80 / 3.6)).toBeCloseTo(57, 9);
+    expect(fovForSpeed(160 / 3.6)).toBe(62);
+    expect(fovForSpeed(300 / 3.6)).toBe(62);
   });
 });
 
@@ -75,11 +76,11 @@ describe('createCameraRig', () => {
     const rig = createCameraRig(cam);
     expect(rig.mode).toBe('chase');
     rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeCloseTo(-8.4, 9);
+    expect(cam.position.z).toBeCloseTo(-5.4, 9);
     rig.update(1 / 60, { x: 0, z: 10, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeGreaterThan(-8.4);
-    expect(cam.position.z).toBeLessThan(10 - 8.4);
-    expect(cam.fov).toBe(48);
+    expect(cam.position.z).toBeGreaterThan(-5.4);
+    expect(cam.position.z).toBeLessThan(10 - 5.4);
+    expect(cam.fov).toBe(52);
     expect(cam.updated).toBeGreaterThan(0);
   });
 

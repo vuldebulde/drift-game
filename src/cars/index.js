@@ -11,6 +11,7 @@ import { SC300 } from './sc300.js';
 import { M3_E36 } from './m3-e36.js';
 import { S13 } from './s13.js';
 import { S14 } from './s14.js';
+import { CHASER_JZX100 } from './chaser-jzx100.js';
 
 /** id → bil-definition, billigste først. */
 export const DRIVABLE = {
@@ -23,6 +24,7 @@ export const DRIVABLE = {
   [M3_E36.id]: M3_E36,
   [S13.id]: S13,
   [S14.id]: S14,
+  [CHASER_JZX100.id]: CHASER_JZX100,
   [RX7_FD.id]: RX7_FD,
   [SUPRA_A80.id]: SUPRA_A80,
 };

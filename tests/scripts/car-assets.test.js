@@ -8,6 +8,7 @@ import { DRIVABLE } from '../../src/cars/index.js';
 const LIMITS = { high: { triangles: 150000, texture: 2048 }, light: { triangles: 50000, texture: 1024 } };
 const CARS = [
   { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary', plate: 'LicensePlate' },
+  { id: 'chaser-jzx100', nodes: [], paint: 'Meshesdoor1Mtl' },
   { id: 'rx7-fd', nodes: [], paint: 'Material.007' },
   { id: 'supra-a80', nodes: [], paint: 'carpaint', plate: 'numberplate' },
   { id: 'mx5-na', nodes: [], paint: 'Material.002' },

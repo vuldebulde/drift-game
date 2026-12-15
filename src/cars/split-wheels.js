@@ -73,25 +73,47 @@ export function splitWheelParts(root, parts, model) {
   const tireNames = [parts.tire].flat();
   const wanted = new Set([...tireNames, ...(parts.spin ?? []), ...steerSet]);
 
-  // 1. Dækkene: alle deres hjørner i rodens rum, delt i fire efter side og ende.
+  // 1. Dækkene: deres øer i rodens rum, delt i fire efter side og ende. Hvert hjuls ramme er den største ø
+  //    plus de øer, der rører den; løse småstykker andre steder i dækmaterialet (en sort liste, en kofangerdel)
+  //    flytter så ikke navet.
   const v = new THREE.Vector3();
   const tireMeshes = meshes.filter(m => tireNames.includes(m.material.name));
   const all = new THREE.Box3();
-  const points = [];
+  const tireIslands = [];
   for (const m of tireMeshes) {
     toRoot.multiplyMatrices(rootInverse, m.matrixWorld);
     const pos = m.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(toRoot);
-      points.push(v.x, v.y, v.z);
-      all.expandByPoint(v);
+    const { island, triCount, vertexOf } = triangleIslands(m.geometry);
+    const byId = new Map();
+    for (let t = 0; t < triCount; t++) {
+      let it = byId.get(island[t]);
+      if (!it) byId.set(island[t], it = { box: new THREE.Box3(), tris: 0 });
+      it.tris++;
+      for (let k = 0; k < 3; k++) it.box.expandByPoint(v.fromBufferAttribute(pos, vertexOf(3 * t + k)).applyMatrix4(toRoot));
     }
+    for (const it of byId.values()) { tireIslands.push(it); all.union(it.box); }
   }
   const mid = all.getCenter(new THREE.Vector3());
+  const quarter = Object.fromEntries(KEYS.map(k => [k, []]));
+  for (const it of tireIslands) {
+    const c = it.box.getCenter(new THREE.Vector3());
+    quarter[(c.z > mid.z ? 'f' : 'r') + (c.x > mid.x ? 'l' : 'r')].push(it);
+  }
   const boxes = Object.fromEntries(KEYS.map(k => [k, new THREE.Box3()]));
-  for (let i = 0; i < points.length; i += 3) {
-    v.set(points[i], points[i + 1], points[i + 2]);
-    boxes[(v.z > mid.z ? 'f' : 'r') + (v.x > mid.x ? 'l' : 'r')].expandByPoint(v);
+  for (const k of KEYS) {
+    const rest = [...quarter[k]].sort((a, b) => b.tris - a.tris);
+    if (!rest.length) continue;
+    boxes[k].copy(rest.shift().box);
+    for (let grew = true; grew;) {
+      grew = false;
+      const reach = boxes[k].clone().expandByScalar(RADIAL_MARGIN);
+      for (let i = rest.length - 1; i >= 0; i--) {
+        if (!reach.intersectsBox(rest[i].box)) continue;
+        boxes[k].union(rest[i].box);
+        rest.splice(i, 1);
+        grew = true;
+      }
+    }
   }
   const missing = KEYS.filter(k => boxes[k].isEmpty());
   if (missing.length) {

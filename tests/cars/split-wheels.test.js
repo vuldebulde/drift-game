@@ -133,6 +133,23 @@ describe('splitWheelParts', () => {
     }
   });
 
+  it('finds the hubs from the tyres alone when the tyre material also holds small parts elsewhere on the car', () => {
+    const root = new THREE.Group();
+    const add = (matName, geos) => root.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name: matName })));
+    const strayRear = new THREE.BoxGeometry(0.3, 0.1, 0.05).translate(0.5, 0.9, -2.2);    // et sort stykke på bagkofangeren
+    const strayHigh = new THREE.BoxGeometry(0.05, 0.4, 0.05).translate(-0.3, 1.1, 2.0);   // en sort liste højt oppe foran
+    add('rubber', [...fourOf(tire), strayRear, strayHigh]);
+    const tires = root.children.at(-1);
+    add('rim', fourOf(rim, [0.1, 0, 0]));
+    root.updateMatrixWorld(true);
+    splitWheelParts(root, MODEL.wheelParts, MODEL);
+    for (const [key, hub] of Object.entries(HUBS)) {
+      near(root.getObjectByName(MODEL.wheelNodes[key]).getWorldPosition(new THREE.Vector3()), hub);
+    }
+    expect(tires.parent).toBe(root);                 // de løse stykker bliver i karosseriet
+    expect(tires.geometry.index.count / 3).toBe(24);   // 2 kasser à 12 trekanter
+  });
+
   it('explains what is missing when the model does not have four tyres', () => {
     const { root, tires } = objCar();
     tires.material.name = 'not-rubber';

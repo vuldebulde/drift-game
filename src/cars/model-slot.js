@@ -9,14 +9,17 @@
 export function createModelSlot({ load, dispose }) {
   let current = null;              // { key, model }
   let request = 0;
+  let loading = null;              // { key, request, promise }: den nyeste hentning, mens den kører
 
   return {
     get current() { return current; },
 
     show(key, onProgress) {
+      // Samme bil, som allerede hentes (et klik på feltet og så Drive): del hentningen.
+      if (loading?.key === key && loading.request === request) return loading.promise;
       const mine = ++request;
       if (current?.key === key) return Promise.resolve(current.model);   // allerede vist: en ventende hentning droppes
-      return load(key, onProgress).then(model => {
+      const promise = load(key, onProgress).then(model => {
         if (mine !== request) { dispose(model); return null; }
         const old = current;
         current = { key, model };
@@ -25,10 +28,21 @@ export function createModelSlot({ load, dispose }) {
       }, err => {
         if (mine !== request) return null;   // et nyere valg overtog: fejlen betyder intet
         throw err;
+      }).finally(() => {
+        if (loading?.request === mine) loading = null;
       });
+      loading = { key, request: mine, promise };
+      return promise;
     },
 
     /** Dropper en hentning i gang (den hentede model frigives, når den kommer). */
     cancel() { request++; },
+
+    /** Ingen bil: den viste frigives straks, og en hentning i gang droppes (en bil uden model). */
+    clear() {
+      request++;
+      if (current) dispose(current.model);
+      current = null;
+    },
   };
 }

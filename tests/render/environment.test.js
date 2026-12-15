@@ -170,4 +170,17 @@ describe('createEnvironment: preload', () => {
     await env.set('day', { onProgress: (loaded, total) => seen.push([loaded, total]) });
     expect(seen).toEqual([[50, 100]]);
   });
+
+  it('reports download progress of a sky to preload() (the sky fetched behind the menu)', async () => {
+    const seen = [];
+    const env = createEnvironment({
+      renderer: { toneMappingExposure: 1, extensions: { has: () => true } }, scene: new THREE.Scene(), skyK: () => 1,
+      loadSky: async (url, onProgress) => {
+        onProgress?.({ loaded: 7, total: 0, lengthComputable: false });
+        return new THREE.DataTexture(new Float32Array(16 * 8 * 4).fill(1), 16, 8, THREE.RGBAFormat, THREE.FloatType);
+      },
+    });
+    await env.preload('day', (loaded, total) => seen.push([loaded, total]));
+    expect(seen).toEqual([[7, 0]]);
+  });
 });

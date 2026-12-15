@@ -213,8 +213,11 @@ export function createEnvironment(ctx) {
 
   return {
     set,
-    /** Henter og bygger himlen til `key` i cachen uden at vise den, så et senere set() er øjeblikkeligt. */
-    preload(key) { return load(key).then(() => {}); },
+    /**
+     * Henter og bygger himlen til `key` i cachen uden at vise den, så et senere set() er øjeblikkeligt.
+     * onProgress(loaded, total) følger hentningen (kun hvis den ikke allerede er hentet eller i gang).
+     */
+    preload(key, onProgress) { return load(key, onProgress).then(() => {}); },
     setWet(value) { wet = !!value; applyWet(); },
     followTarget(x, z) { center.set(x, 0, z); placeSun(); },
     setShadowMapSize(size) { resizeShadowMap(sun.shadow, size); placeSun(); },

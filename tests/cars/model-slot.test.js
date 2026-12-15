@@ -80,6 +80,31 @@ describe('createModelSlot', () => {
     expect(slot.current).toBeNull();
   });
 
+  it('a second show() of the key that is loading shares that load instead of fetching again', async () => {
+    const { slot, pending, disposed } = t;
+    const first = slot.show('a');                     // et klik på feltet …
+    const drive = slot.show('a');                     // … og Drive, før bilen er hentet
+    expect(pending).toHaveLength(1);
+    pending[0].ok('model-a');
+    expect(await first).toBe('model-a');
+    expect(await drive).toBe('model-a');
+    expect(disposed).toEqual([]);
+  });
+
+  it('clear() takes the shown model away and drops a load in progress (a car without a model)', async () => {
+    const { slot, pending, disposed } = t;
+    const a = slot.show('a');
+    pending[0].ok('model-a');
+    await a;
+    const b = slot.show('b');
+    slot.clear();
+    expect(disposed).toEqual(['model-a']);
+    expect(slot.current).toBeNull();
+    pending[1].ok('model-b');
+    expect(await b).toBeNull();
+    expect(disposed).toEqual(['model-a', 'model-b']);
+  });
+
   it('passes the progress callback on to the loader', () => {
     const { slot, pending } = t;
     const seen = [];

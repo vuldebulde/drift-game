@@ -291,7 +291,7 @@ const showMainMenu = () => mainMenu.show({ money: save.money, carName: selectedD
 let viewed = save.selectedCar;
 const hex = c => `#${c.toString(16).padStart(6, '0')}`;
 const paintsOf = id => (carById(id)?.model.paint?.colors ?? []).map(c => ({ name: c.name, color: hex(c.color) }));
-const garageNow = () => garageModel(garage, viewed, paintsOf(viewed));
+const garageNow = () => garageModel(garage, viewed, paintsOf(viewed), save.plate);
 const refreshGarage = () => garageView.update(garageNow());
 
 const garageView = createGarageView(hudRoot, {
@@ -315,6 +315,12 @@ const garageView = createGarageView(hudRoot, {
     garage.setPaint(id, paint);
     persist();
     if (shown()?.id === id) placed?.model.setPaint(paint);
+    refreshGarage();
+  },
+  onPlate(text) {
+    save.plate = text;                  // én plade for alle bilerne
+    persist();
+    setPlateText(text);
     refreshGarage();
   },
 });

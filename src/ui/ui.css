@@ -297,6 +297,13 @@ canvas { display: block; touch-action: none; }   /* træk drejer bilen, også p�
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--paint); cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
 .paint-dot[aria-pressed='true'] { border-color: #fff; outline: 2px solid var(--heat-text); outline-offset: 3px; }
+.garage-plate { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.garage-plate-label { color: var(--dim); font-size: 13px; font-weight: 600; }
+/* Feltet ligner selve pladen på bilen: hvid, sort Archivo 700 og en tynd mørk kant (spec §5.11). */
+.plate-input { width: 9.5ch; padding: 5px 10px; border: 2px solid #1a1a1a; border-radius: 5px; background: #f4f4f0; color: #111;
+  font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 0.06em; text-align: center; text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 3px 10px rgba(0, 0, 0, 0.45); cursor: text; }
+.plate-input:focus-visible { outline: 2px solid var(--heat-text); outline-offset: 3px; }
 
 .garage-strip { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; gap: 10px; overflow-x: auto;
   padding: 8px clamp(28px, 5vw, 72px); pointer-events: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }

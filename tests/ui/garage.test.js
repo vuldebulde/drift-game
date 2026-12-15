@@ -30,6 +30,7 @@ beforeEach(() => {
     onBack: () => calls.push(['back']), onView: id => calls.push(['view', id]),
     onBuy: id => calls.push(['buy', id]), onSell: id => calls.push(['sell', id]),
     onDrive: id => calls.push(['drive', id]), onPaint: (id, p) => calls.push(['paint', id, p]),
+    onPlate: text => calls.push(['plate', text]),
   });
 });
 
@@ -167,5 +168,101 @@ describe('createGarageView', () => {
     view.hide();
     press('Escape');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('the plate field', () => {
+  const field = () => $('.plate-input');
+  const type = text => {
+    const f = field();
+    f.focus();
+    f.value = text;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const key = k => field().dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }));
+  const showPlate = (plate, id = 'ae86-trueno') => view.show(garageModel(garage, id, PAINTS[id] ?? [], plate));
+
+  it('gives the plate to the garage model, DRIFT unless told otherwise', () => {
+    expect(garageModel(garage, 'ae86-trueno').plate).toBe('DRIFT');
+    expect(garageModel(garage, 'ae86-trueno', [], 'VULD3').plate).toBe('VULD3');
+  });
+
+  it('shows the plate under the paint dots as a text field labelled License plate', () => {
+    showPlate('VULD3');
+    const label = $('.garage-plate');
+    expect($('.garage-paints').nextElementSibling).toBe(label);
+    expect(label.textContent).toContain('Plate');
+    expect(field().getAttribute('aria-label')).toBe('License plate');
+    expect(field().maxLength).toBe(8);
+    expect(field().value).toBe('VULD3');
+  });
+
+  it('cleans the text while typing', () => {
+    showPlate('DRIFT');
+    type('ab-12 ø');
+    expect(field().value).toBe('AB-12 ');
+  });
+
+  it('Enter saves the plate once and neither buys nor drives', () => {
+    showPlate('DRIFT');
+    type('ab-12');
+    key('Enter');
+    field().dispatchEvent(new Event('blur'));
+    expect(calls).toEqual([['plate', 'AB-12']]);
+    expect(field().value).toBe('AB-12');
+  });
+
+  it('Escape puts the old plate back and stays in the garage', () => {
+    showPlate('VULD3');
+    type('xyz');
+    key('Escape');
+    expect(field().value).toBe('VULD3');
+    expect(calls).toEqual([]);
+    expect(view.isOpen).toBe(true);
+  });
+
+  it('arrow keys move the text cursor, not the car', () => {
+    showPlate('DRIFT');
+    type('abc');
+    key('ArrowRight');
+    key('ArrowLeft');
+    expect(calls).toEqual([]);
+  });
+
+  it('typing keys never reach the page (driving keys stay quiet)', () => {
+    showPlate('DRIFT');
+    const heard = [];
+    const listen = e => heard.push(e.key);
+    window.addEventListener('keydown', listen);
+    type('w');
+    key('w');
+    key('Enter');
+    window.removeEventListener('keydown', listen);
+    expect(heard).toEqual([]);
+  });
+
+  it('saves DRIFT when the field is emptied', () => {
+    showPlate('VULD3');
+    type('');
+    key('Enter');
+    expect(calls).toEqual([['plate', 'DRIFT']]);
+    expect(field().value).toBe('DRIFT');
+  });
+
+  it('saves on blur only when the text changed', () => {
+    showPlate('VULD3');
+    field().focus();
+    field().dispatchEvent(new Event('blur'));
+    expect(calls).toEqual([]);
+    type('s13');
+    field().dispatchEvent(new Event('blur'));
+    expect(calls).toEqual([['plate', 'S13']]);
+  });
+
+  it('keeps what is being typed when the garage updates meanwhile', () => {
+    showPlate('VULD3');
+    type('NEW');
+    view.update(garageModel(garage, 'ae86-trueno', PAINTS['ae86-trueno'], 'VULD3'));
+    expect(field().value).toBe('NEW');
   });
 });

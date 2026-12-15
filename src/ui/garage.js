@@ -3,19 +3,21 @@
 // (garageModel) og melder tilbage med callbacks; main.js køber, sælger og henter biler.
 import { el, button, money } from './dom.js';
 import { rating, potential } from '../game/rating.js';
+import { DEFAULT_PLATE, PLATE_MAX, plateOrDefault } from '../game/plate-text.js';
 
 const SCALE = 999;                // Rating-skalaens top
 const pct = v => `${(Math.max(0, v) / SCALE * 100).toFixed(1)}%`;
 
 /**
  * Det, garagen viser, som ren data. paints: den viste bils fabriksfarver [{ name, color: '#rrggbb' }]
- * (tom for biler uden model).
+ * (tom for biler uden model). plate: spillerens nummerplade (én for alle bilerne).
  */
-export function garageModel(garage, viewedId, paints = []) {
+export function garageModel(garage, viewedId, paints = [], plate = DEFAULT_PLATE) {
   const car = garage.entry(viewedId);
   const owned = garage.owned(viewedId);
   return {
     money: garage.money,
+    plate,
     viewed: {
       id: car.id, brand: car.brand, model: car.model, name: car.name,
       rating: rating(car), potential: potential(car),
@@ -43,7 +45,7 @@ const MAIN_TEXT = {
   soon: () => 'Coming soon',
 };
 
-/** callbacks: onBack, onView(id), onBuy(id), onSell(id), onDrive(id), onPaint(id, paint). */
+/** callbacks: onBack, onView(id), onBuy(id), onSell(id), onDrive(id), onPaint(id, paint), onPlate(text). */
 export function createGarageView(root, callbacks) {
   const screen = el('div', 'garage', root);
   screen.hidden = true;
@@ -69,6 +71,17 @@ export function createGarageView(root, callbacks) {
   const dots = el('div', 'garage-paints', info);
   dots.setAttribute('role', 'group');
   dots.setAttribute('aria-label', 'Paint');
+  // Nummerpladen: et tekstfelt formet som en plade. Tasterne i feltet når ikke garagen eller bilstyringen
+  // (Enter må ikke købe eller køre, piletasterne må ikke skifte bil, Escape fortryder i stedet for at gå tilbage).
+  const plateRow = el('label', 'garage-plate', info);
+  el('span', 'garage-plate-label', plateRow, 'Plate');
+  const plateField = el('input', 'plate-input', plateRow);
+  plateField.type = 'text';
+  plateField.maxLength = PLATE_MAX;
+  plateField.spellcheck = false;
+  plateField.autocomplete = 'off';
+  plateField.setAttribute('autocapitalize', 'characters');
+  plateField.setAttribute('aria-label', 'License plate');
 
   const strip = el('div', 'garage-strip', screen);
   strip.setAttribute('aria-label', 'Cars');
@@ -85,6 +98,34 @@ export function createGarageView(root, callbacks) {
 
   let model = null;
   let pending = null;              // 'buy' | 'sell', mens spørgsmålet står fremme
+  let savedPlate = DEFAULT_PLATE;  // pladen, som den står i gemningen
+
+  /** Mens man skriver: store bogstaver og kun tilladte tegn, men et mellemrum til sidst må blive stående. */
+  const typing = v => v.toUpperCase().replace(/[^A-Z0-9 -]/g, '').replace(/ {2,}/g, ' ').slice(0, PLATE_MAX);
+  function commitPlate() {
+    const text = plateOrDefault(plateField.value);
+    plateField.value = text;
+    if (text === savedPlate) return;
+    savedPlate = text;
+    callbacks.onPlate?.(text);
+  }
+  plateField.addEventListener('input', () => {
+    const clean = typing(plateField.value);
+    if (clean !== plateField.value) plateField.value = clean;
+  });
+  plateField.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitPlate();
+      plateField.blur();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      plateField.value = savedPlate;
+      plateField.blur();
+    }
+  });
+  plateField.addEventListener('blur', commitPlate);
 
   function stat(label, value) {
     const s = el('span', 'stat', stats);
@@ -113,6 +154,9 @@ export function createGarageView(root, callbacks) {
     main.dataset.kind = v.action.kind;
     sell.hidden = v.sell === null;
     if (v.sell !== null) sell.textContent = `Sell ${money(v.sell)}`;
+
+    savedPlate = model.plate ?? DEFAULT_PLATE;
+    if (root.ownerDocument.activeElement !== plateField) plateField.value = savedPlate;
 
     dots.replaceChildren();
     for (const p of v.paints) {
@@ -173,7 +217,7 @@ export function createGarageView(root, callbacks) {
   }
 
   root.ownerDocument.addEventListener('keydown', e => {
-    if (screen.hidden || !screen.isConnected || !model) return;
+    if (screen.hidden || !screen.isConnected || !model || e.target === plateField) return;
     if (pending) {
       if (e.key === 'Escape') answer(false);
       return;

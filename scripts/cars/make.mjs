@@ -23,7 +23,18 @@ const ERRORS = [0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.03, 0.06];   // mes
 
 const triangleCount = prim => (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;
 const meshTriangles = mesh => mesh.listPrimitives().reduce((sum, p) => sum + triangleCount(p), 0);
-const docTriangles = doc => doc.getRoot().listMeshes().reduce((sum, m) => sum + meshTriangles(m), 0);
+/** Hvor mange noder hvert mesh tegnes af: fire ens hjul er ét mesh, der tegnes fire gange. */
+function instances(doc) {
+  const count = new Map();
+  for (const node of doc.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (mesh) count.set(mesh, (count.get(mesh) ?? 0) + 1);
+  }
+  return count;
+}
+/** Trekanterne, som de tegnes (et mesh tælles én gang pr. node, der bruger det). */
+const meshCost = (mesh, inst) => meshTriangles(mesh) * (inst.get(mesh) ?? 1);
+const docTriangles = doc => { const inst = instances(doc); return doc.getRoot().listMeshes().reduce((sum, m) => sum + meshCost(m, inst), 0); };
 
 async function makeIO() {
   return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
@@ -51,7 +62,8 @@ async function makeVariant(io, cfg, name, variant) {
   };
 
   let doc = await read();
-  const meshes = doc.getRoot().listMeshes().map(m => ({ name: m.getName(), triangles: meshTriangles(m) }));
+  const inst0 = instances(doc);
+  const meshes = doc.getRoot().listMeshes().map(m => ({ name: m.getName(), triangles: meshCost(m, inst0) }));
   const before = docTriangles(doc);
   if (before > variant.budget) {
     // Nogle meshes kan ikke slankes så langt som planlagt (sømme i UV'erne låser dem). De står fast på
@@ -68,9 +80,10 @@ async function makeVariant(io, cfg, name, variant) {
       }
       if (docTriangles(doc) <= variant.budget) break;
       if (round === 3) throw new Error(`${name}: ${docTriangles(doc)} trekanter, budgettet er ${variant.budget}`);
+      const inst = instances(doc);
       for (const mesh of doc.getRoot().listMeshes()) {
         const m = meshes.find(x => x.name === mesh.getName());
-        const got = meshTriangles(mesh);
+        const got = meshCost(mesh, inst);
         if (!stuck.has(m.name) && got > m.triangles * ratios.get(m.name) * 1.05) stuck.set(m.name, got);
       }
     }

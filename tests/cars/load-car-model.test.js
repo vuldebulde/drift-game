@@ -123,6 +123,26 @@ describe('fixMaterials', () => {
     expect(paint.material).toBe(paintMat);
   });
 
+  // S13'ens ruder er en uigennemsigtig, metallisk grå flade uden transmission: de skal også blive til tonet glas.
+  it('also turns named windows without transmission into our tinted glass', () => {
+    const root = new THREE.Group();
+    const windows = mesh('Windows', new THREE.MeshPhysicalMaterial({ name: 'Windows', metalness: 0.9, color: 0x8f8f8f }));
+    root.add(windows);
+    fixMaterials(root, ['Windows']);
+    expect(windows.material.transparent).toBe(true);
+    expect(windows.material.opacity).toBeCloseTo(0.32, 6);
+    expect(windows.material.color.getHex()).toBe(0x0e1216);
+  });
+
+  // En model uden interiør (S13) får mørkere glas, så man ikke ser ind i en hul karosse.
+  it('can make the glass darker for a car without an interior', () => {
+    const root = new THREE.Group();
+    const windows = mesh('Windows', new THREE.MeshPhysicalMaterial({ name: 'Windows' }));
+    root.add(windows);
+    fixMaterials(root, ['Windows'], 0.85);
+    expect(windows.material.opacity).toBeCloseTo(0.85, 6);
+  });
+
   // AE86'ens lygteglas har transmission og en rød/orange tekstur: det må ikke blive til mørkt ruder-glas.
   it('keeps the colour of a lamp lens with transmission that is not window glass, without the costly transmission', () => {
     const root = new THREE.Group();

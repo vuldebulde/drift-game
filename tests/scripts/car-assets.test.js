@@ -8,6 +8,7 @@ const LIMITS = { high: { triangles: 150000, texture: 2048 }, light: { triangles:
 const CARS = [
   { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary', plate: 'LicensePlate' },
   { id: 'supra-a80', nodes: [], paint: 'carpaint', plate: 'numberplate' },
+  { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
 ];
 
 let io;
@@ -19,9 +20,10 @@ beforeAll(async () => {
 async function stats(id, variant) {
   const doc = await io.read(`public/assets/cars/${id}/${id}-${variant}.glb`);
   const root = doc.getRoot();
+  // Trekanterne, som de tegnes: et mesh, der bruges af flere noder (fx fire ens hjul), tælles hver gang.
   let triangles = 0;
-  for (const mesh of root.listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
+  for (const node of root.listNodes()) {
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
       triangles += (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;
     }
   }

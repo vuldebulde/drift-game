@@ -64,23 +64,26 @@ export function findWheels(root, model) {
 }
 
 /** Glas uden "transmission": transmission tegner hele scenen en ekstra gang pr. billede (55 → 15 ms i grafiktesten). */
-export function makeGlassMaterial() {
+export const GLASS_OPACITY = 0.32;
+
+/** opacity: højere end standarden for en model uden interiør, så man ikke ser ind i en hul karosse (`model.glassOpacity`). */
+export function makeGlassMaterial(opacity = GLASS_OPACITY) {
   return new THREE.MeshPhysicalMaterial({
     name: 'Glas (tonet)', color: 0x0e1216, metalness: 0, roughness: 0.02,
-    transparent: true, opacity: 0.32, envMapIntensity: 1.4,
+    transparent: true, opacity, envMapIntensity: 1.4,
   });
 }
 
 /**
  * Fjerner den dyre transmission fra alle materialer. Bilens ruder (`glassNames`, materialenavne fra
- * bil-filen) bliver til vores tonede glas; andet glas med transmission, fx farvede lygteglas, beholder
- * sin farve og tekstur og bliver almindeligt gennemsigtigt.
+ * bil-filen) bliver til vores tonede glas, også når modellen har dem som en uigennemsigtig flade (S13);
+ * andet glas med transmission, fx farvede lygteglas, beholder sin farve og tekstur og bliver almindeligt gennemsigtigt.
  */
-export function fixMaterials(root, glassNames = []) {
-  const glass = makeGlassMaterial();
+export function fixMaterials(root, glassNames = [], glassOpacity = GLASS_OPACITY) {
+  const glass = makeGlassMaterial(glassOpacity);
   const fix = m => {
+    if (m && glassNames.includes(m.name)) return glass;
     if (!m || !(m.transmission > 0)) return m;
-    if (glassNames.includes(m.name)) return glass;
     m.transmission = 0;
     m.transparent = true;
     m.needsUpdate = true;
@@ -239,7 +242,7 @@ async function prepareVariants(gltf, root, model) {
         gltf.parser.assignFinalMaterial(e.mesh);
       }
       stripTextures(root, model.hideTextures);
-      fixMaterials(root, model.glassMaterials);
+      fixMaterials(root, model.glassMaterials, model.glassOpacity);
     },
   };
 }
@@ -257,7 +260,7 @@ export async function loadCarModel(def, ctx, url = def.model.files.high, onProgr
 
   hideNodes(scene, model.hideNodes);
   stripTextures(scene, model.hideTextures);
-  fixMaterials(scene, model.glassMaterials);
+  fixMaterials(scene, model.glassMaterials, model.glassOpacity);
 
   const root = new THREE.Group();
   root.name = def.id;

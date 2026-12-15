@@ -27,10 +27,11 @@ function torqueAt(curve, rpm) {
 describe.each([CAR_CONCEPT, ...Object.values(DRIVABLE)])('$name', car => {
   const p = car.physics;
 
-  it('puts 45-55 % of the weight on the front axle at rest', () => {
+  // Op til 58 %: den rigtige Shelby GT500 har ca. 57 % på forakslen (den tunge V8 med kompressor sidder foran).
+  it('puts 45-58 % of the weight on the front axle at rest', () => {
     const frac = (p.wheelbase - p.frontAxleToCg) / p.wheelbase;
     expect(frac).toBeGreaterThanOrEqual(0.45);
-    expect(frac).toBeLessThanOrEqual(0.55);
+    expect(frac).toBeLessThanOrEqual(0.58);
   });
 
   it('has only finite, positive numbers in its physics', () => {

@@ -12,6 +12,7 @@ import { SC300 } from './sc300.js';
 import { M3_E36 } from './m3-e36.js';
 import { S13 } from './s13.js';
 import { S14 } from './s14.js';
+import { MUSTANG_GT500 } from './mustang-gt500.js';
 import { CHASER_JZX100 } from './chaser-jzx100.js';
 
 /** id → bil-definition, billigste først. */
@@ -29,6 +30,7 @@ export const DRIVABLE = {
   [RX7_FD.id]: RX7_FD,
   [SKYLINE_R34.id]: SKYLINE_R34,
   [SUPRA_A80.id]: SUPRA_A80,
+  [MUSTANG_GT500.id]: MUSTANG_GT500,
 };
 
 /** Bilen med dette id, eller null hvis den ikke kan køres (endnu). */

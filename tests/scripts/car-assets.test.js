@@ -20,6 +20,7 @@ const CARS = [
   { id: 'm3-e36', nodes: ['Object_18'], paint: 'CarPaint' },
   { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
   { id: 's14', nodes: ['Object_40', 'Object_43'], paint: 'Material.003', plate: 'Material.020' },
+  { id: 'mustang-gt500', nodes: [], paint: 'carpaint' },
 ];
 
 let io;

@@ -43,13 +43,25 @@ async function makeIO() {
   });
 }
 
+/**
+ * meshoptimizer med flaget 'Permissive': må også slanke hen over skarpe kanter (hvor normalerne knækker). Uden det
+ * står en model med mange skarpe kanter fast langt over budgettet, uanset fejlgrænsen. Kun til udgaver, der beder om
+ * det (permissive: true i bilens config), for kanterne kan blive lidt bløde.
+ */
+const permissiveSimplifier = {
+  ...MeshoptSimplifier,
+  simplify: (indices, positions, stride, target, error, flags = []) =>
+    MeshoptSimplifier.simplify(indices, positions, stride, target, error, [...flags, 'Permissive']),
+};
+
 /** Slanker hvert mesh efter planen med den givne fejlgrænse. */
-function simplifyAll(doc, ratios, error) {
+function simplifyAll(doc, ratios, error, permissive) {
+  const simplifier = permissive ? permissiveSimplifier : MeshoptSimplifier;
   for (const mesh of doc.getRoot().listMeshes()) {
     const ratio = ratios.get(mesh.getName()) ?? 1;
     if (ratio >= 1) continue;
     for (const prim of mesh.listPrimitives()) {
-      simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error, lockBorder: false });
+      simplifyPrimitive(prim, { simplifier, ratio, error, lockBorder: false });
     }
   }
 }
@@ -82,7 +94,7 @@ async function makeVariant(io, cfg, name, variant) {
       for (const m of meshes) if (stuck.has(m.name)) ratios.set(m.name, stuck.get(m.name) / m.triangles);
       for (const error of ERRORS) {
         doc = await read();
-        simplifyAll(doc, ratios, error);
+        simplifyAll(doc, ratios, error, variant.permissive);
         if (docTriangles(doc) <= variant.budget) break;
       }
       if (docTriangles(doc) <= variant.budget) break;

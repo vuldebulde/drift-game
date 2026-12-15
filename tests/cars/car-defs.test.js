@@ -129,6 +129,10 @@ describe.each(Object.values(DRIVABLE))('drivable: $name', car => {
     expect(Math.abs(car.physics.mass / entry.weightKg - 1)).toBeLessThan(0.03);
   });
 
+  it('has four-wheel drive exactly when the car list says awd', () => {
+    expect(Boolean(car.physics.awd)).toBe(entry.drive === 'awd');
+  });
+
   it('has a High and a Light model file', () => {
     for (const detail of ['high', 'light']) {
       const file = car.model.files[detail].replace(/^\//, 'public/');

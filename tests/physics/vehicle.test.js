@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createVehicle } from '../../src/physics/vehicle.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
+import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
 
 const P = CAR_CONCEPT.physics;
 const G = 9.81;
@@ -182,5 +183,33 @@ describe('vehicle', () => {
     const t0 = performance.now();
     for (let i = 0; i < 1200; i++) v.step(DT, c, flat);
     expect(performance.now() - t0).toBeLessThan(120);
+  });
+});
+
+describe('four-wheel drive', () => {
+  const RWD = SUPRA_A80.physics;
+  const AWD = { ...RWD, awd: { maxFront: 0.5, fullAtSlip: 0.1 } };
+  const launch = controls({ throttle: 1, autoGear: true });
+
+  it('rear drive: the front wheels only roll (frontShare stays 0)', () => {
+    const v = createVehicle(RWD, ORIGIN);
+    let most = 0;
+    run(v, 1.5, launch, s => { most = Math.max(most, s.frontShare ?? 0); });
+    expect(most).toBe(0);
+  });
+
+  it('four-wheel drive pulls away faster from a standstill on full throttle', () => {
+    const rwd = createVehicle(RWD, ORIGIN), awd = createVehicle(AWD, ORIGIN);
+    run(rwd, 1.5, launch);
+    run(awd, 1.5, launch);
+    expect(speed(awd.state)).toBeGreaterThan(speed(rwd.state) * 1.02);
+  });
+
+  it('four-wheel drive never sends more than maxFront forward', () => {
+    const v = createVehicle(AWD, ORIGIN);
+    let most = 0;
+    run(v, 3, launch, s => { most = Math.max(most, s.frontShare); });
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(0.5);
   });
 });

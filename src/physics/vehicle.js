@@ -4,8 +4,10 @@
 // Konventioner: Y op. Fremad = (sin yaw, 0, cos yaw). Venstre = (cos yaw, 0, −sin yaw).
 // Positiv yaw drejer mod venstre set oppefra, steerAngle > 0 styrer til venstre.
 // Hjul-rækkefølge: 0 fl, 1 fr, 2 rl, 3 rr. Baghjulene har låst differentiale (samme ω).
+// Med `awd` (kun R34'en) går en del af momentet til forhjulene, når baghjulene glider (awd.js).
 import { tireForces } from './tire.js';
 import { createDrivetrain } from './drivetrain.js';
+import { awdFrontShare } from './awd.js';
 import { resolveCollisions } from './collision.js';
 
 const G = 9.81;
@@ -46,6 +48,7 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yawRate: 0,
     heave: 0, pitch: 0, roll: 0,
     wheels, rpm: 0, gear: 1, speed: 0, driftAngle: 0,
+    frontShare: 0,                 // andelen af drivmomentet, der gik til forhjulene (firehjulstræk)
   };
 
   // Intern tilstand (genbruges – ingen nye objekter i step, så skraldespanden ikke giver hak).
@@ -178,15 +181,19 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     dtIn.shiftDown = first && !!ctl.shiftDown;
     dtIn.auto = !!ctl.autoGear;
     const drive = drivetrain.update(h, dtIn).driveTorque;
+    const share = awdFrontShare(p.awd, wheels[2].omega, (wheels[0].omega + wheels[1].omega) / 2);
+    state.frontShare = share;
+    const driveFront = drive * share / 2;   // pr. forhjul
+    const driveRear = drive * (1 - share);
 
     // Bremser er implicitte: de kan standse hjulet, men aldrig vende det.
     for (let i = 0; i < 2; i++) {
       const w = wheels[i];
-      const free = w.omega - fx[i] * R * h / Iw;
+      const free = w.omega + (driveFront - fx[i] * R) * h / Iw;
       const stop = brake * brakeFront * h / Iw;
       w.omega = Math.abs(free) <= stop ? 0 : free - Math.sign(free) * stop;
     }
-    const rearFree = wheels[2].omega + (drive - (fx[2] + fx[3]) * R) * h / (2 * Iw);
+    const rearFree = wheels[2].omega + (driveRear - (fx[2] + fx[3]) * R) * h / (2 * Iw);
     const rearStop = (2 * brake * brakeRear + clamp(ctl.handbrake ?? 0, 0, 1) * p.brakes.handbrakeTorque) * h / (2 * Iw);
     const rear = Math.abs(rearFree) <= rearStop ? 0 : rearFree - Math.sign(rearFree) * rearStop;
     wheels[2].omega = wheels[3].omega = rear;

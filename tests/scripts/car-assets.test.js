@@ -1,0 +1,51 @@
+// Tjekker bil-scriptets færdige filer: budgetterne for High og Light, og at hjul og lak har overlevet.
+import { describe, it, expect, beforeAll } from 'vitest';
+import { NodeIO, ImageUtils } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import draco3d from 'draco3dgltf';
+
+const LIMITS = { high: { triangles: 150000, texture: 2048 }, light: { triangles: 50000, texture: 1024 } };
+const CARS = [
+  { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary' },
+  { id: 'supra-a80', nodes: [], paint: 'carpaint' },
+];
+
+let io;
+beforeAll(async () => {
+  io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule() });
+});
+
+async function stats(id, variant) {
+  const doc = await io.read(`public/assets/cars/${id}/${id}-${variant}.glb`);
+  const root = doc.getRoot();
+  let triangles = 0;
+  for (const mesh of root.listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      triangles += (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;
+    }
+  }
+  const sizes = root.listTextures().map(t => ImageUtils.getSize(t.getImage(), t.getMimeType()) ?? [0, 0]);
+  return {
+    triangles,
+    largest: Math.max(0, ...sizes.flat()),
+    nodes: new Set(root.listNodes().map(n => n.getName())),
+    materials: new Set(root.listMaterials().map(m => m.getName())),
+  };
+}
+
+describe.each(CARS)('$id', car => {
+  for (const variant of ['high', 'light']) {
+    it(`${variant}: at most ${LIMITS[variant].triangles} triangles and ${LIMITS[variant].texture} px textures`, async () => {
+      const s = await stats(car.id, variant);
+      expect(s.triangles).toBeLessThanOrEqual(LIMITS[variant].triangles);
+      expect(s.largest).toBeLessThanOrEqual(LIMITS[variant].texture);
+    });
+
+    it(`${variant}: keeps its wheel nodes and paint material`, async () => {
+      const s = await stats(car.id, variant);
+      for (const name of car.nodes) expect(s.nodes.has(name), name).toBe(true);
+      expect(s.materials.has(car.paint)).toBe(true);
+    });
+  }
+});

@@ -1,0 +1,97 @@
+// Slanker en rå Sketchfab-bil til spillets to udgaver: High og Light (se docs/specs §5.5).
+//
+//   node scripts/cars/make.mjs <id>        læser scripts/cars/<id>.config.js
+//
+// Kører kun på Mac'en, fordi de rå filer (mockups/sketchfab-raw/) ikke er i git. De færdige filer
+// (public/assets/cars/<id>/<id>-high.glb og -light.glb) committes. Nodenavne, materialer og
+// placeringer bevares, så bilens definition (hjul, kalibre, lak) passer til begge udgaver.
+//
+// Trin: dedup og prune → weld (så trekanterne hænger sammen) → slankning pr. mesh efter planRatios
+// (meshoptimizer; fejlgrænsen hæves trinvis, til budgettet holder) → teksturer som WebP, skaleret ned
+// (sharp) → Draco-geometri.
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, prune, weld, simplifyPrimitive, textureCompress, draco } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+import draco3d from 'draco3dgltf';
+import { mkdir, stat } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { planRatios } from './plan.js';
+
+const ERRORS = [0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.03, 0.06];   // meshoptimizers fejlgrænse (andel af meshets størrelse)
+
+const triangleCount = prim => (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;
+const meshTriangles = mesh => mesh.listPrimitives().reduce((sum, p) => sum + triangleCount(p), 0);
+const docTriangles = doc => doc.getRoot().listMeshes().reduce((sum, m) => sum + meshTriangles(m), 0);
+
+async function makeIO() {
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+    'draco3d.decoder': await draco3d.createDecoderModule(),
+    'draco3d.encoder': await draco3d.createEncoderModule(),
+  });
+}
+
+/** Slanker hvert mesh efter planen med den givne fejlgrænse. */
+function simplifyAll(doc, ratios, error) {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    const ratio = ratios.get(mesh.getName()) ?? 1;
+    if (ratio >= 1) continue;
+    for (const prim of mesh.listPrimitives()) {
+      simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error, lockBorder: false });
+    }
+  }
+}
+
+async function makeVariant(io, cfg, name, variant) {
+  const read = async () => {
+    const doc = await io.read(cfg.src);
+    await doc.transform(dedup(), prune({ keepLeaves: true, keepAttributes: false }), weld());
+    return doc;
+  };
+
+  let doc = await read();
+  const meshes = doc.getRoot().listMeshes().map(m => ({ name: m.getName(), triangles: meshTriangles(m) }));
+  const before = docTriangles(doc);
+  if (before > variant.budget) {
+    // Nogle meshes kan ikke slankes så langt som planlagt (sømme i UV'erne låser dem). De står fast på
+    // det, de nåede, og resten af budgettet fordeles mellem de andre i en ny runde.
+    const stuck = new Map();
+    for (let round = 0; ; round++) {
+      const room = variant.budget * 0.98 - [...stuck.values()].reduce((a, b) => a + b, 0);   // luft: hvert mesh runder lidt op
+      const ratios = planRatios(meshes.filter(m => !stuck.has(m.name)), room, cfg.weights);
+      for (const m of meshes) if (stuck.has(m.name)) ratios.set(m.name, stuck.get(m.name) / m.triangles);
+      for (const error of ERRORS) {
+        doc = await read();
+        simplifyAll(doc, ratios, error);
+        if (docTriangles(doc) <= variant.budget) break;
+      }
+      if (docTriangles(doc) <= variant.budget) break;
+      if (round === 3) throw new Error(`${name}: ${docTriangles(doc)} trekanter, budgettet er ${variant.budget}`);
+      for (const mesh of doc.getRoot().listMeshes()) {
+        const m = meshes.find(x => x.name === mesh.getName());
+        const got = meshTriangles(mesh);
+        if (!stuck.has(m.name) && got > m.triangles * ratios.get(m.name) * 1.05) stuck.set(m.name, got);
+      }
+    }
+  }
+
+  await doc.transform(
+    prune({ keepLeaves: true }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [variant.maxTexture, variant.maxTexture], quality: 88 }),
+    draco({ method: 'edgebreaker' }),
+  );
+
+  const out = `${cfg.out}/${cfg.id}-${name}.glb`;
+  await io.write(out, doc);
+  const mb = (await stat(out)).size / 1e6;
+  console.log(`${out}: ${before} → ${docTriangles(doc)} trekanter, ${mb.toFixed(2)} MB`);
+}
+
+const id = process.argv[2];
+if (!id) throw new Error('Brug: node scripts/cars/make.mjs <id>');
+const cfg = { id, ...(await import(pathToFileURL(`${import.meta.dirname}/${id}.config.js`).href)).default };
+await MeshoptSimplifier.ready;
+await mkdir(cfg.out, { recursive: true });
+const io = await makeIO();
+for (const name of ['high', 'light']) await makeVariant(io, cfg, name, cfg[name]);

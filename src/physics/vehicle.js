@@ -181,7 +181,8 @@ export function createVehicle(def, spawn = { x: 0, z: 0, yaw: 0 }) {
     dtIn.shiftDown = first && !!ctl.shiftDown;
     dtIn.auto = !!ctl.autoGear;
     const drive = drivetrain.update(h, dtIn).driveTorque;
-    const share = awdFrontShare(p.awd, wheels[2].omega, (wheels[0].omega + wheels[1].omega) / 2);
+    // Sideværts G som en G-sensor måler den: dækkenes sidekræfter i bilens retning delt med vægten.
+    const share = awdFrontShare(p.awd, wheels[2].omega, (wheels[0].omega + wheels[1].omega) / 2, fLat / (m * G));
     state.frontShare = share;
     const driveFront = drive * share / 2;   // pr. forhjul
     const driveRear = drive * (1 - share);

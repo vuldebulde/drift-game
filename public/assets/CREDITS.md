@@ -34,6 +34,7 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 | `s14/` | "Nissan 200SX Silvia S14" af Lexyc16 – https://sketchfab.com/3d-models/nissan-200sx-silvia-s14-f2a917a924734a89a020e7f970e55e7c | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `chaser-jzx100/` | "Toyota Chaser Tourer V (JZX100)" af GT Cars: Hyperspeed – https://sketchfab.com/3d-models/toyota-chaser-tourer-v-jzx100-d52227ff4f034942a86dfcefe44deeac | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `rx7-fd/` | "Mazda RX-7 FD" af Lexyc16 – https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
+| `skyline-r34/` | "Nissan Skyline R34 GT-R" af Lexyc16 – https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 
 Ændringer i spillet: nummerpladen er skjult, Khronos-logoet (`Khronos_C.ktx2`) er fjernet fra materialerne,
 glasset er erstattet med et tonet glas uden transmission, og forhjulene er rettet ud.

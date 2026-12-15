@@ -7,6 +7,7 @@ import { NISSAN_180SX } from './180sx.js';
 import { M3_E30 } from './m3-e30.js';
 import { RX7_FC } from './rx7-fc.js';
 import { RX7_FD } from './rx7-fd.js';
+import { SKYLINE_R34 } from './skyline-r34.js';
 import { SC300 } from './sc300.js';
 import { M3_E36 } from './m3-e36.js';
 import { S13 } from './s13.js';
@@ -26,6 +27,7 @@ export const DRIVABLE = {
   [S14.id]: S14,
   [CHASER_JZX100.id]: CHASER_JZX100,
   [RX7_FD.id]: RX7_FD,
+  [SKYLINE_R34.id]: SKYLINE_R34,
   [SUPRA_A80.id]: SUPRA_A80,
 };
 

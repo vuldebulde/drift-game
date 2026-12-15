@@ -31,4 +31,16 @@ describe('awdFrontShare', () => {
     expect(awdFrontShare(awd, -22, -20)).toBe(0.5);
     expect(awdFrontShare(awd, -21, -20)).toBeCloseTo(0.25, 9);
   });
+
+  it('lets go of the front wheels as the sideways G grows (openAtLateralG), so the car can still drift', () => {
+    const attesa = { ...awd, openAtLateralG: 0.3 };
+    expect(awdFrontShare(attesa, 23, 20, 0)).toBe(0.5);                 // ligeud: fuld deling
+    expect(awdFrontShare(attesa, 23, 20, 0.15)).toBeCloseTo(0.25, 9);   // halvvejs
+    expect(awdFrontShare(attesa, 23, 20, 0.3)).toBe(0);                 // på tværs: kun baghjulene
+    expect(awdFrontShare(attesa, 23, 20, -0.6)).toBe(0);                // fortegnet tæller ikke
+  });
+
+  it('ignores the sideways G for a car without openAtLateralG', () => {
+    expect(awdFrontShare(awd, 23, 20, 0.6)).toBe(0.5);
+  });
 });

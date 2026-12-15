@@ -53,6 +53,7 @@ export function createInput(target = window, {
   const firstCallbacks = [];
   let interacted = false;
   let steer = 0;
+  let active = true;               // false i menuerne: tasterne tilhører så menuen, ikke bilen
 
   function interaction() {
     if (interacted) return;
@@ -67,7 +68,8 @@ export function createInput(target = window, {
   }
 
   target.addEventListener('keydown', e => {
-    interaction();
+    interaction();                 // også i menuerne: et tastetryk må gerne starte lyden
+    if (!active) return;
     if (GAME_KEYS.has(e.code)) e.preventDefault?.();
     if (!e.repeat && EDGE_KEYS[e.code]) edges.add(EDGE_KEYS[e.code]);
     held.add(e.code);
@@ -93,6 +95,17 @@ export function createInput(target = window, {
 
   return {
     releaseAll,
+    /** Slår styringen til (kørsel) eller fra (menuer). Et skift slipper alle taster, så intet hænger. */
+    setActive(value) {
+      if (!!value === active) return;
+      active = !!value;
+      releaseAll();
+    },
+    /** Rattets hastighed for en ny bil (bilens steering.keyboardRate og centerRate). */
+    setSteerRates(rate, center) {
+      steerRate = rate;
+      centerRate = center;
+    },
     onFirstInteraction(cb) {
       if (interacted) cb();
       else firstCallbacks.push(cb);

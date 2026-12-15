@@ -119,18 +119,19 @@ export function createEnvironment(ctx) {
   // Cachen har filnavnet som nøgle, så et skift tilbage til en himmel, der allerede er hentet, er gratis.
   // Den gemmer løftet, ikke kun den færdige himmel: to hurtige skift til samme himmel deler én hentning.
   // En hentning, der fejler, fjernes igen, så næste forsøg prøver forfra.
-  function load(key) {
+  function load(key, onProgress) {
     const cfg = TIMES[key];
+    if (!cfg) throw new Error(`Ukendt tidspunkt: ${key}`);
     const file = cfg.studio ? null : pickSkyFile(cfg.files, skyK());
     const id = file ?? 'studio';
-    cache[id] ??= build(cfg, file).catch(err => {
+    cache[id] ??= build(cfg, file, onProgress).catch(err => {
       delete cache[id];
       throw err;
     });
     return cache[id];
   }
 
-  async function build(cfg, file) {
+  async function build(cfg, file, onProgress) {
     let result;
     if (cfg.studio) {
       const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -138,7 +139,7 @@ export function createEnvironment(ctx) {
       const probe = Array.from({ length: 9 }, (_, i) => (i === 0 ? [1, 1, 1].map(v => v * STUDIO_RADIANCE * 3.5449) : [0, 0, 0]));
       result = { env, background: bg, horizon: bg, sunDir: new THREE.Vector3(0.3, 1, 0.4).normalize(), probe, file };
     } else {
-      const tex = await fetchSky(HDRI + file);
+      const tex = await fetchSky(HDRI + file, e => onProgress?.(e.loaded, e.lengthComputable ? e.total : 0));
       tex.mapping = THREE.EquirectangularReflectionMapping;
       const a = analyseHDR(tex.image);
       const probe = skyProbe(tex.image, { groundAlbedo: GROUND_ALBEDO });
@@ -174,11 +175,12 @@ export function createEnvironment(ctx) {
     track?.userData.setWet?.(wet);
   }
 
-  async function set(key) {
+  /** Viser tidspunktet `key`. onProgress(loaded, total) følger hentningen af en ny himmel (total 0 = ukendt). */
+  async function set(key, { onProgress } = {}) {
     const cfg = TIMES[key];
     if (!cfg) throw new Error(`Ukendt tidspunkt: ${key}`);
     const mine = ++request;
-    const e = await load(key);
+    const e = await load(key, onProgress);
     if (mine !== request) return;          // et nyere skift er kommet imellem – det vinder
     current = key;
     skyFile = e.file;
@@ -211,6 +213,8 @@ export function createEnvironment(ctx) {
 
   return {
     set,
+    /** Henter og bygger himlen til `key` i cachen uden at vise den, så et senere set() er øjeblikkeligt. */
+    preload(key) { return load(key).then(() => {}); },
     setWet(value) { wet = !!value; applyWet(); },
     followTarget(x, z) { center.set(x, 0, z); placeSun(); },
     setShadowMapSize(size) { resizeShadowMap(sun.shadow, size); placeSun(); },

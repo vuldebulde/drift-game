@@ -143,3 +143,31 @@ describe('createEnvironment: skies on chips that cannot filter float32', () => {
     expect(scene.background.image.data).toBeInstanceOf(Float32Array);
   });
 });
+
+describe('createEnvironment: preload', () => {
+  it('preload builds the sky once and a later set() of the same key uses it without fetching again', async () => {
+    const { env, urls, scene } = fakeEnvironment(() => 2);
+    await env.set('day');
+    const dayBackground = scene.background;
+    await env.preload('sunset');
+    expect(urls).toEqual(['kloofendal_48d_partly_cloudy_puresky_2k.hdr', 'belfast_sunset_puresky_2k.hdr']);
+    expect(env.current).toBe('day');                  // forhåndshentning viser ikke himlen
+    expect(scene.background).toBe(dayBackground);
+    await env.set('sunset');
+    expect(urls).toHaveLength(2);
+    expect(env.current).toBe('sunset');
+  });
+
+  it('reports download progress of a sky to set()', async () => {
+    const seen = [];
+    const env = createEnvironment({
+      renderer: { toneMappingExposure: 1, extensions: { has: () => true } }, scene: new THREE.Scene(), skyK: () => 1,
+      loadSky: async (url, onProgress) => {
+        onProgress?.({ loaded: 50, total: 100, lengthComputable: true });
+        return new THREE.DataTexture(new Float32Array(16 * 8 * 4).fill(1), 16, 8, THREE.RGBAFormat, THREE.FloatType);
+      },
+    });
+    await env.set('day', { onProgress: (loaded, total) => seen.push([loaded, total]) });
+    expect(seen).toEqual([[50, 100]]);
+  });
+});

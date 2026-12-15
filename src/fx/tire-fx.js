@@ -20,9 +20,13 @@ export function createTireFx(scene, def, { camera = null, random = Math.random, 
   const smoke = createSmoke(scene, { maxParticles: 600, camera, random, ambient, overlay });
 
   // Hjulenes placering fra tyngdepunktet: x frem, y venstre (samme som fysikken).
-  const a = def.frontAxleToCg, b = def.wheelbase - a;
-  const wx = [a, a, -b, -b];
-  const wy = [def.trackFront / 2, -def.trackFront / 2, def.trackRear / 2, -def.trackRear / 2];
+  let wx, wy;
+  function setCar(car) {
+    const a = car.frontAxleToCg, b = car.wheelbase - a;
+    wx = [a, a, -b, -b];
+    wy = [car.trackFront / 2, -car.trackFront / 2, car.trackRear / 2, -car.trackRear / 2];
+  }
+  setCar(def);
 
   function update(dt, pose, state) {
     const sin = Math.sin(pose.yaw), cos = Math.cos(pose.yaw);
@@ -47,5 +51,5 @@ export function createTireFx(scene, def, { camera = null, random = Math.random, 
     smoke.update(dt);
   }
 
-  return { update, meshes: [skid.mesh, smoke.mesh] };
+  return { update, setCar, meshes: [skid.mesh, smoke.mesh] };
 }

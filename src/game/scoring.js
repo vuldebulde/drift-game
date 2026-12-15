@@ -142,6 +142,16 @@ export function createScorer({ pointsPerMoney = POINTS_PER_DOLLAR } = {}) {
 
   return {
     state,
+    /**
+     * Banker en igangværende combo med det samme – når man forlader banen. Uden combo (eller lige efter en
+     * tabt) sker intet. Returnerer events som update (arrayet genbruges).
+     */
+    bankNow() {
+      events.length = 0;
+      if (active && Math.round(state.comboPoints) > 0) bank();
+      else endCombo();
+      return events;
+    },
     /** Returnerer dette billedes events (arrayet genbruges – læs det med det samme). */
     update(dt, { speedKmh, driftAngleDeg, impactSpeed = 0, impactRear = false }) {
       events.length = 0;

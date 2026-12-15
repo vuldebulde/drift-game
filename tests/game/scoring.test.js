@@ -211,3 +211,28 @@ describe('tricks', () => {
     expect(s.state.comboPoints - before).toBeGreaterThan(e[0].points - 1);
   });
 });
+
+describe('bankNow (leaving the track)', () => {
+  it('bankNow banks a running combo straight away and does nothing without one', () => {
+    const s = createScorer();
+    expect(s.bankNow()).toEqual([]);
+    run(s, 1, drift);
+    const points = Math.round(s.state.comboPoints);
+    expect(points).toBeGreaterThan(0);
+    const events = s.bankNow();
+    expect(events).toEqual([{ type: 'bank', points }]);
+    expect(s.state.comboPoints).toBe(0);
+    expect(s.state.totalPoints).toBe(points);
+    expect(s.state.money).toBe(Math.floor(points / 5));
+    expect(s.bankNow()).toEqual([]);
+  });
+
+  it('bankNow after a lost combo gives nothing', () => {
+    const s = createScorer();
+    run(s, 1, drift);
+    run(s, DT, at(45, { impactSpeed: 20 }));
+    expect(s.bankNow()).toEqual([]);
+    expect(s.state.money).toBe(0);
+    expect(s.state.totalPoints).toBe(0);
+  });
+});

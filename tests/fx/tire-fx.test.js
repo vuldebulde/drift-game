@@ -83,3 +83,22 @@ describe('createTireFx', () => {
     });
   });
 });
+
+describe('setCar', () => {
+  it('puts skid marks under the new car’s wheels after setCar', () => {
+    const scene = new THREE.Scene();
+    const fx = createTireFx(scene, P, { camera: new THREE.PerspectiveCamera(), random: () => 0.25 });
+    fx.setCar({ ...P, trackFront: 2.0, trackRear: 2.0 });
+    const wheel = deg => ({ slipAngle: deg * DEG, slipRatio: 0, load: 3500 });
+    const state = { speed: 12, vx: 0, vz: 12, wheels: [wheel(0), wheel(0), wheel(30), wheel(30)] };
+    for (let f = 0, z = 0; f < 30; f++) fx.update(1 / 60, { x: 0, z: (z += 0.2), yaw: 0 }, state);
+    const [skidMesh] = fx.meshes;
+    const pos = skidMesh.geometry.getAttribute('position');
+    const skid = skidMesh.geometry.getAttribute('skid');
+    const xs = new Set();
+    for (let v = 0; v < pos.count; v += 4) {
+      if (skid.getX(v + 2) > 0) xs.add(Math.round(((pos.getX(v + 2) + pos.getX(v + 3)) / 2) * 100) / 100);
+    }
+    expect([...xs].sort()).toEqual([-1, 1]);
+  });
+});

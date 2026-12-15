@@ -22,7 +22,7 @@ function fakeAudio() {
       this.nodes = [];
     }
     node(kind, extra) {
-      const n = { kind, outputs: [], connect(to) { this.outputs.push(to); return to; }, start() { this.started = true; }, ...extra };
+      const n = { kind, outputs: [], connect(to) { this.outputs.push(to); return to; }, start() { this.started = true; }, stop() { this.stopped = true; }, disconnect() { this.disconnected = true; }, ...extra };
       this.nodes.push(n);
       return n;
     }
@@ -230,3 +230,51 @@ describe('createAudio with a recorded engine', () => {
   );
 });
 
+describe('createAudio: changing car', () => {
+  it('stops the old engine and starts the new one when the engine sound changes after start', async () => {
+    const { made, Ctor } = fakeAudio();
+    const { fetchImpl, calls } = fakeFetch();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: SOUND, fetchImpl });
+    audio.start();
+    await flush();
+    const recorded = loopSources(made.ctx);
+    expect(recorded).toHaveLength(3);
+
+    audio.setEngineSound(null);                       // fx AE86'en uden optagelse: syntesen
+    expect(recorded.every(src => src.stopped)).toBe(true);
+    const synth = engineOsc(made.ctx);
+    expect(synth.length).toBeGreaterThan(0);
+    expect(synth.every(o => !o.stopped)).toBe(true);
+
+    audio.setEngineSound(SOUND);                      // tilbage til Supraen
+    await flush();
+    expect(synth.every(o => o.stopped)).toBe(true);
+    expect(calls).toEqual([SOUND.url, SOUND.url]);
+    expect(loopSources(made.ctx).filter(src => !src.stopped)).toHaveLength(3);
+  });
+
+  it('does not play a recording that finishes decoding after the car was changed again', async () => {
+    const { made, Ctor } = fakeAudio();
+    const { fetchImpl } = fakeFetch();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: null, fetchImpl });
+    audio.start();
+    audio.setEngineSound(SOUND);
+    audio.setEngineSound(null);
+    await flush();
+    expect(loopSources(made.ctx)).toHaveLength(0);
+    expect(engineOsc(made.ctx).filter(o => !o.stopped).length).toBeGreaterThan(0);
+  });
+
+  it('only remembers a new engine sound before start, and builds just that one', async () => {
+    const { made, Ctor } = fakeAudio();
+    const { fetchImpl, calls } = fakeFetch();
+    const audio = createAudio({ AudioContextCtor: Ctor, engineSound: null, fetchImpl });
+    audio.setEngineSound(SOUND);
+    expect(made.contexts).toBe(0);
+    expect(calls).toEqual([SOUND.url]);
+    audio.start();
+    await flush();
+    expect(loopSources(made.ctx)).toHaveLength(3);
+    expect(engineOsc(made.ctx)).toHaveLength(0);
+  });
+});

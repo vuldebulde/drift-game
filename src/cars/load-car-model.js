@@ -199,9 +199,9 @@ async function prepareVariants(gltf, root, model) {
  * Indlæser bilen fra `url` (standard: High-udgaven). `root` har origo i tyngdepunktet ved jorden (x = midten, z = tyngdepunktet),
  * og fronten peger mod +z. `body` er karosseriet, som kan rulle/nikke uafhængigt af hjulene.
  */
-export async function loadCarModel(def, ctx, url = def.model.files.high) {
+export async function loadCarModel(def, ctx, url = def.model.files.high, onProgress) {
   const { model, physics } = def;
-  const gltf = await getLoader(ctx.renderer).loadAsync(url);
+  const gltf = await getLoader(ctx.renderer).loadAsync(url, e => onProgress?.(e.loaded, e.lengthComputable ? e.total : 0));
   const scene = gltf.scene;
   scene.scale.setScalar(model.scale);
   scene.rotation.y += model.yawOffset;

@@ -58,7 +58,7 @@ function buildSynthEngine(ctx, out, noise) {
   breath.connect(breathGain).connect(lowpass);
   breath.start();
 
-  return ({ rpm, throttle }) => {
+  const drive = ({ rpm, throttle }) => {
     const t = ctx.currentTime;
     const f0 = Math.max(0, rpm) / 60 * 2;
     const load = clamp01(throttle);
@@ -69,6 +69,11 @@ function buildSynthEngine(ctx, out, noise) {
     engine.gain.setTargetAtTime(0.22 + 0.3 * load, t, GAIN_TC);
     breathGain.gain.setTargetAtTime(0.04 + 0.1 * load, t, GAIN_TC);
   };
+  const stop = () => {
+    for (const s of [fundamental, octave, sub, breath]) s.stop();
+    engine.disconnect();
+  };
+  return { drive, stop };
 }
 
 // ---- Den optagne motor: én kilde pr. løkke, alle i gang hele tiden ----
@@ -88,7 +93,7 @@ function buildRecordedEngine(ctx, out, buffer, loops) {
     src.start(0, loop.start);
     return { src, gain };
   });
-  return ({ rpm, throttle }) => {
+  const drive = ({ rpm, throttle }) => {
     const t = ctx.currentTime;
     bus.gain.setTargetAtTime(RECORDED_LEVEL * engineLevel(Math.max(0, rpm), throttle, loops), t, GAIN_TC);
     engineMix(Math.max(0, rpm), throttle, loops).forEach((m, i) => {
@@ -96,12 +101,18 @@ function buildRecordedEngine(ctx, out, buffer, loops) {
       voices[i].gain.gain.setTargetAtTime(m.gain, t, GAIN_TC);
     });
   };
+  const stop = () => {
+    for (const v of voices) v.src.stop();
+    bus.disconnect();
+  };
+  return { drive, stop };
 }
 
 /**
  * update({ rpm, throttle, tireSlip, speed }) hvert billede (no-op før start). setMuted gemmes også før start,
  * så lyd slået fra i menuen forbliver slået fra, når spillet starter lyden.
  * engineSound = { url, loops: [{ rpm, load: 'on'|'off', start, end }] } eller null (syntese).
+ * setEngineSound(engineSound) skifter motor, når man skifter bil: den gamle stoppes, og den nye bygges.
  */
 export function createAudio({
   AudioContextCtor = globalThis.AudioContext ?? globalThis.webkitAudioContext,
@@ -112,17 +123,23 @@ export function createAudio({
   let ctx = null;
   let muted = false;
   let nodes = null;
-  let engine = null;            // (drive) => void, når motoren er bygget
+  let engine = null;            // { drive, stop }, når motoren er bygget
   let lastDrive = null;
+  let sound = engineSound;
+  let built = 0;                // tæller: kun den nyeste motor må komme i gang
 
   // Hentes straks (det kræver ingen tilladelse), så filen som regel er klar, når spilleren trykker første gang.
-  const recording = engineSound && typeof fetchImpl === 'function'
-    ? fetchImpl(engineSound.url).then(res => {
+  // En ny hentning pr. bilskift: browseren må ikke afkode de samme bytes to gange (de bliver "brugt op").
+  function fetchRecording(s) {
+    if (!s || typeof fetchImpl !== 'function') return null;
+    const p = fetchImpl(s.url).then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
-    })
-    : null;
-  recording?.catch(() => {});   // fejlen håndteres i start(); undgå "unhandled rejection" før da
+    });
+    p.catch(() => {});          // fejlen håndteres i buildEngine(); undgå "unhandled rejection" før da
+    return p;
+  }
+  let recording = fetchRecording(sound);
 
   function build() {
     const master = ctx.createGain();
@@ -147,21 +164,26 @@ export function createAudio({
     return { master, noise, band, squeal };
   }
 
-  function useEngine(fn) {
-    engine = fn;
-    if (lastDrive) engine(lastDrive);                  // start på de omdrejninger, bilen allerede har
+  function useEngine(next) {
+    engine = next;
+    if (lastDrive) engine.drive(lastDrive);            // start på de omdrejninger, bilen allerede har
   }
 
   function buildEngine() {
-    if (!recording) {
+    const mine = ++built;
+    engine?.stop();
+    engine = null;
+    const s = sound, rec = recording;
+    if (!rec) {
       useEngine(buildSynthEngine(ctx, nodes.master, nodes.noise));
       return;
     }
-    recording
+    rec
       .then(bytes => ctx.decodeAudioData(bytes))
-      .then(buffer => useEngine(buildRecordedEngine(ctx, nodes.master, buffer, engineSound.loops)))
+      .then(buffer => { if (mine === built) useEngine(buildRecordedEngine(ctx, nodes.master, buffer, s.loops)); })
       .catch(err => {
-        warn(`Motorlyden kunne ikke indlæses (${engineSound.url}) – bruger syntese i stedet:`, err?.message ?? err);
+        if (mine !== built) return;
+        warn(`Motorlyden kunne ikke indlæses (${s.url}) – bruger syntese i stedet:`, err?.message ?? err);
         useEngine(buildSynthEngine(ctx, nodes.master, nodes.noise));
       });
   }
@@ -190,7 +212,7 @@ export function createAudio({
     update(drive) {
       if (!nodes) return;
       lastDrive = drive;
-      engine?.(drive);
+      engine?.drive(drive);
 
       const { tireSlip, speed } = drive;
       const t = ctx.currentTime;
@@ -203,6 +225,13 @@ export function createAudio({
     setMuted(value) {
       muted = !!value;
       applyMute();
+    },
+
+    setEngineSound(next) {
+      if (next === sound) return;
+      sound = next ?? null;
+      recording = fetchRecording(sound);
+      if (ctx) buildEngine();                         // før start() huskes den blot
     },
   };
 }

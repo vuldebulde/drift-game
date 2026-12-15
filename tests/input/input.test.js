@@ -170,3 +170,42 @@ describe('gamepad', () => {
     expect(input.poll(DT).shiftUp).toBe(true);
   });
 });
+
+describe('active and steering rates (menus and car changes)', () => {
+  it('ignores keys while inactive: no held keys, no preventDefault, no pause edge on activation', () => {
+    const { target, input } = setup();
+    input.setActive(false);
+    let prevented = 0;
+    down(target, 'KeyW', { preventDefault: () => prevented++ });
+    down(target, 'Escape', { preventDefault: () => prevented++ });
+    down(target, 'Space', { preventDefault: () => prevented++ });
+    expect(input.poll(DT).throttle).toBe(0);
+    expect(prevented).toBe(0);
+    input.setActive(true);
+    const c = input.poll(DT);
+    expect(c.pause).toBe(false);
+    expect(c.throttle).toBe(0);
+    expect(c.handbrake).toBe(0);
+    down(target, 'KeyW');
+    expect(input.poll(DT).throttle).toBe(1);
+  });
+
+  it('lets go of every key when it is switched off, so nothing hangs when driving starts again', () => {
+    const { target, input } = setup();
+    down(target, 'KeyW');
+    down(target, 'KeyA');
+    pollFor(input, 0.2);
+    input.setActive(false);
+    input.setActive(true);
+    const c = input.poll(DT);
+    expect(c.throttle).toBe(0);
+    expect(c.steer).toBe(0);
+  });
+
+  it('uses new steering rates after setSteerRates', () => {
+    const { target, input } = setup();
+    input.setSteerRates(6, 10);
+    down(target, 'KeyA');
+    expect(pollFor(input, 0.1)).toMatchObject({ steer: expect.closeTo(0.6, 2) });
+  });
+});

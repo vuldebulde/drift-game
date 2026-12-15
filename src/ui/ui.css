@@ -183,6 +183,12 @@ canvas { display: block; }
   background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 14px; }
 .menu-admin .menu-hint { margin: 0; }
 
+/* Admin-panelet genbruger menuens klasser; kun pengelinjen og ombrydning af knapperne er nye. */
+[data-hud='admin'] .menu-actions { flex-wrap: wrap; margin-top: 0; }
+[data-hud='admin'] > .menu-panel > .menu-hint { margin: 0; min-height: 1.4em; }
+.admin-money { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.admin-money strong { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
 /* ---------- tandhjulet og pengene øverst til højre (alle skærme) ---------- */
 
 .gear-button { position: fixed; top: 10px; right: 12px; z-index: 5; width: 42px; height: 42px; padding: 0;

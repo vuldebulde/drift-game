@@ -27,6 +27,7 @@ export function createGarage(save, { drivable, catalog = CATALOG }) {
   }
 
   return {
+    get money() { return save.money; },
     entry,
     owned,
     price,

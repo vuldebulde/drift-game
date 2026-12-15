@@ -41,12 +41,12 @@ for (const node of root.listNodes()) {
     const name = mat?.getName() ?? '(intet)';
     names.add(name);
     const pos = prim.getAttribute('POSITION');
-    const lo = pos.getMin([]), hi = pos.getMax([]);
     const e = mats.get(name) ?? { mat, tris: 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
     e.tris += tri(prim);
-    for (const c of [[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [lo[0], hi[1], lo[2]], [lo[0], lo[1], hi[2]],
-      [hi[0], hi[1], lo[2]], [hi[0], lo[1], hi[2]], [lo[0], hi[1], hi[2]], [hi[0], hi[1], hi[2]]]) {
-      const w = transform(world, c);
+    // Hvert punkt for sig: hjørnerne af en drejet dels egen ramme giver en for stor ramme i verden.
+    const p = [];
+    for (let k = 0; k < pos.getCount(); k++) {
+      const w = transform(world, pos.getElement(k, p));
       for (let i = 0; i < 3; i++) { e.min[i] = Math.min(e.min[i], w[i]); e.max[i] = Math.max(e.max[i], w[i]); }
     }
     mats.set(name, e);

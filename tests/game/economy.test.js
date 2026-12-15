@@ -3,7 +3,7 @@ import { createVehicle } from '../../src/physics/vehicle.js';
 import { computeAssist } from '../../src/physics/assist.js';
 import { createScorer } from '../../src/game/scoring.js';
 import { AE86_TRUENO } from '../../src/cars/ae86-trueno.js';
-import { MONEY_PER_MINUTE } from '../../src/game/rating.js';
+import { MONEY_PER_MINUTE, POINTS_PER_DOLLAR } from '../../src/game/rating.js';
 
 const DT = 1 / 120;
 const car = AE86_TRUENO.physics;
@@ -15,7 +15,7 @@ const MAX = car.steering.maxAngleDeg * Math.PI / 180;
  * Returnerer de point, minuttet gav.
  */
 function ordinaryMinute() {
-  const scorer = createScorer({ pointsPerMoney: 10 });
+  const scorer = createScorer();
   const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
   for (let round = 0; round < 4; round++) {
     v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
@@ -41,8 +41,8 @@ function ordinaryMinute() {
 describe('money per minute', () => {
   const points = ordinaryMinute();
   // En almindelig spiller drifter ikke perfekt hele tiden: halvdelen af den simulerede minut (mit skøn,
-  // justeres efter vennernes spil). 10 point = $1.
-  const measured = (points / 10) * 0.5;
+  // justeres efter vennernes spil). POINTS_PER_DOLLAR point = $1.
+  const measured = (points / POINTS_PER_DOLLAR) * 0.5;
 
   it('the simulated minute with the AE86 on High earns points', () => {
     expect(points).toBeGreaterThan(5000);

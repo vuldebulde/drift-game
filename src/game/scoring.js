@@ -6,6 +6,7 @@
 // hurtigere – og starter forfra på ×1, når combo'en slutter (bank efter 1,5 s uden drift, eller
 // tab ved et hårdt sammenstød). Tricks giver bonuspoint, og jo bedre de laves, jo flere.
 // Trick-navnene er engelske, fordi de vises i spillet.
+import { POINTS_PER_DOLLAR } from './rating.js';
 
 const MIN_SPEED_KMH = 20;
 const MIN_ANGLE = 10, MAX_ANGLE = 110;
@@ -37,7 +38,7 @@ export function multiplierFor(points) {
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-export function createScorer({ pointsPerMoney = 10 } = {}) {
+export function createScorer({ pointsPerMoney = POINTS_PER_DOLLAR } = {}) {
   const state = {
     comboPoints: 0, comboTime: 0, idleTime: 0, driftTime: 0,
     multiplier: 1, multiplierProgress: 0,

@@ -89,7 +89,7 @@ const ctl = {
 };
 let assistTimer = 0;
 let assistPowerCut = false;              // High-hjælpens gas-afbrydelse husker sin tilstand
-const scorer = createScorer({ pointsPerMoney: 10 });
+const scorer = createScorer();            // POINTS_PER_DOLLAR point = $1 (rating.js)
 scorer.state.money = save.money;
 scorer.state.totalPoints = save.totalPoints;
 let carView = null;

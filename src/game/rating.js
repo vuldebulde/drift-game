@@ -15,11 +15,17 @@ const REF_MINUTES = 10;
 const PRICE_EXPONENT = 2.72;
 
 /**
+ * Point pr. dollar, når en combo bankes. Del 1 gav $1 for 10 point; brugeren valgte 2026-12-15 dobbelt så
+ * mange penge og dobbelt så høje priser, så minutterne pr. bil er de samme, men tallene er større.
+ */
+export const POINTS_PER_DOLLAR = 5;
+
+/**
  * Penge pr. minut almindelig drift med AE86'en, målt i tests/game/economy.test.js: et simuleret minut på
- * High (fire drifts á 11 s) giver 20.772 point = $2.077, og en almindelig spiller tjener halvdelen ($1.039).
+ * High (fire drifts á 11 s) giver 20.772 point = $4.154, og en almindelig spiller tjener halvdelen ($2.077).
  * Justeres efter vennernes spil – alle priser følger med, fordi de er regnet i minutter.
  */
-export const MONEY_PER_MINUTE = 1040;
+export const MONEY_PER_MINUTE = 2080;
 /** Startpengene: et par minutters drift – ikke nok til en ny bil (del 3: de første tuning-dele). */
 export const START_MONEY = roundHundred(2 * MONEY_PER_MINUTE);
 /** Salgspris = denne andel af, hvad bilen koster i butikken med sin nuværende Rating. */

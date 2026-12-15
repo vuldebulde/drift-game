@@ -84,6 +84,15 @@ describe('banking and losing', () => {
     expect(s.state.money).toBe(124);
     expect(s.state.totalPoints).toBe(1240);
   });
+
+  // Brugerens valg (2026-12-15): dobbelt så mange penge som i del 1, og priserne er også dobbelt så høje.
+  it('pays $1 for every 5 points by default: 1234 points give 246 money', () => {
+    const s = createScorer();
+    run(s, 1234 / 400, drift);
+    run(s, 2, straight);
+    expect(s.state.lastBank).toBe(1234);
+    expect(s.state.money).toBe(246);
+  });
 });
 
 describe('multiplier', () => {

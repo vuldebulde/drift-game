@@ -242,6 +242,22 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 - Credits i Settings og i pausemenuen viser **alle** bilmodeller og motorlyde med forfatter og licens.
 - `public/assets/CREDITS.md` opdateres tilsvarende.
 
+### 5.11 Nummerplade (godkendt af dig 2026-12-15)
+
+- **Hvorfor:** spilleren skal kunne lave sin egen plade, så bilerne føles som ens egne. Den erstatter modellernes egne plader (også AE86'ens Initial D-plade).
+- **Én plade for hele spillet.** Den sidder for og bag på alle spillerens biler, alle steder hvor bilen har en plade, og gemmes én gang i gemningen (`plate`). Lakken gemmes derimod pr. bil.
+- **Tekst:** A–Z, 0–9, mellemrum og bindestreg, højst 8 tegn. Små bogstaver bliver til store, og andre tegn fjernes. Ingen japanske tegn. Står der intet, bruges standarden **"DRIFT"** (mit valg).
+- **Udseende:** ren hvid plade, sort skrift i spillets skrifttype og en tynd kant. Den ser ens ud på alle biler, men følger hver bils egen pladeform.
+- **Hvor:** i garagen under lakfarverne. Man klikker på pladen, skriver og trykker Enter. Bilen på drejeskiven viser den nye plade med det samme.
+- **Hvornår:** i 2c. Først på AE86'en og Supraen og derefter på hver ny bil, efterhånden som den kommer igennem bil-scriptet.
+- **Ikke-mål:** forskellige plader pr. bil, pladefarver og landeformater.
+
+**Tilgange (du overlod valget til mig):**
+
+1. **Valgt: modellens egen plade får spillets tekst.** Bil-scriptet finder pladen i hver model (som `LicensePlate` på AE86'en og `numberplate` på Supraen), giver den sit eget materiale og UV'er, der dækker hele pladen. Spillet tegner teksten på et `<canvas>` og bruger det som tekstur (én fælles tekstur til alle biler). Pladen sidder derfor præcis, hvor modellens kunstner satte den, og har bilens form.
+2. **En plade, vi selv sætter på, pr. bil (koordinater i bilens fil).** Den er ens på alle biler, men kræver håndplacering på 14 biler, og modellens egen plade skal skjules. **Bruges kun som reserve** for en model uden plade.
+3. **Teksten bages ind i teksturen, når bil-scriptet kører.** Den er udelukket, fordi spilleren skriver teksten i spillet.
+
 ## 6. Teknisk design (forslag til den, der bygger)
 
 - **Skærme:** `main.js` får en lille tilstandsmaskine (`menu` → `garage` → `freestyle`). Render-løkken kører hele tiden. Hver skærm bestemmer, hvad der er i scenen, hvor kameraet står, og om input styrer bilen.
@@ -268,7 +284,7 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 2. Gemning v2, billisten, Rating, Potential og pris (ren logik).
 3. Startmenu, skærm-skift, Settings og admin.
 4. Garagen.
-5. Bil-scriptet og bilerne i hold: AE86 først (startbilen), så S13, S14 og 180SX, og så resten. R34'en kommer sammen med firehjulstrækket.
+5. Bil-scriptet og bilerne i hold: AE86 først (startbilen), så S13, S14 og 180SX, og så resten. R34'en kommer sammen med firehjulstrækket. Nummerpladen kommer med i samme del (først på AE86'en og Supraen).
 6. Motorlydene.
 
 ## 8. Succeskriterier for del 2
@@ -283,6 +299,7 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 8. Hver motortype lyder som sin type.
 9. R34'en kører med firehjulstræk og kan stadig drifte på High drift-hjælp.
 10. High holder 60 billeder/sek på din Mac med den tungeste bil.
+11. Man kan skrive sin egen nummerplade i garagen, og den sidder for og bag på alle ens biler.
 
 ## 9. Åbent punkt (dit)
 

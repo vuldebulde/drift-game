@@ -69,8 +69,8 @@ environment.setWet(save.settings.wet);
 
 // ---- Bil og kørsel ----
 const { spawn } = DRIFT_PAD;
-// Bilen, man kører. `?car=ae86-trueno` vælger en anden kørbar bil (kun til udvikling, indtil garagen kommer).
-const CAR = carById(new URLSearchParams(location.search).get('car')) ?? carById('supra-a80');
+// Bilen, man kører: den valgte i gemningen. `?car=<id>` vælger en anden (kun til udvikling, indtil garagen kommer).
+const CAR = carById(new URLSearchParams(location.search).get('car')) ?? carById(save.selectedCar) ?? carById('ae86-trueno');
 const P = CAR.physics;
 const MAX_STEER = P.steering.maxAngleDeg * Math.PI / 180;
 const flat = () => 0;
@@ -122,7 +122,11 @@ function applySetting(change) {
   }
   if ('time' in change) setTime(change.time);
   if ('wet' in change) environment.setWet(change.wet);
-  if ('paint' in change && car) car.setPaint(change.paint);
+  if ('paint' in change) {
+    save.cars[CAR.id] = { ...save.cars[CAR.id], paint: change.paint };   // lak huskes pr. bil
+    delete save.settings.paint;
+    car?.setPaint(change.paint);
+  }
   if ('carDetail' in change && car) {
     const detail = carDetailFor(save.settings.carDetail, quality.level);
     if (detail === carDetail) carLoad++;  // den viste udgave passer; en igangværende indlæsning må ikke vises
@@ -137,7 +141,8 @@ function applySetting(change) {
  * Den gamle tages ud og frigives, så der aldrig ligger to biler i scenen.
  */
 function showModel(model, detail) {
-  if (save.settings.paint && model.paintVariants.includes(save.settings.paint)) model.setPaint(save.settings.paint);
+  const paint = save.cars[CAR.id]?.paint;
+  if (paint && model.paintVariants.includes(paint)) model.setPaint(paint);
   const view = createCarView(model, P);
   view.sync(prev, curr, 1);
   const old = car;
@@ -171,7 +176,7 @@ function carNotLoaded(err, detail) {
 
 loadCar(carDetailFor(save.settings.carDetail, quality.level)).then(model => {
   if (!model) return;
-  menu = createPauseMenu(hud, save.settings, applySetting, {
+  menu = createPauseMenu(hud, { ...save.settings, paint: save.cars[CAR.id]?.paint ?? null }, applySetting, {
     paints: car.paintVariants,
     onClose: () => quality.reset(performance.now()),
     credits: [

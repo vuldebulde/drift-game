@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { loadSave, saveGame, SAVE_KEY, defaultSave } from '../../src/game/save.js';
+import { loadSave, saveGame, SAVE_KEY, defaultSave, STARTER_CAR } from '../../src/game/save.js';
+import { START_MONEY } from '../../src/game/rating.js';
 
 function fakeStorage(initial = {}) {
   const data = { ...initial };
@@ -9,9 +10,18 @@ function fakeStorage(initial = {}) {
     setItem: (k, v) => { data[k] = String(v); },
   };
 }
+const SETTINGS = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true };
 const DEFAULTS = {
-  version: 1, money: 0, totalPoints: 0,
-  settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
+  version: 2, money: START_MONEY, totalPoints: 0,
+  ownedCars: ['ae86-trueno'], selectedCar: 'ae86-trueno', cars: {}, admin: false,
+  settings: SETTINGS,
+};
+const stored = raw => fakeStorage({ [SAVE_KEY]: JSON.stringify(raw) });
+
+/** En gemning fra den offentlige side før del 2b (version 1, lak til Supraen i settings). */
+const V1 = {
+  version: 1, money: 3210, totalPoints: 32100,
+  settings: { assist: 'medium', gearbox: 'manual', quality: 'low', carDetail: 'light', time: 'night', wet: true, sound: false, paint: 'Super Red' },
 };
 
 describe('loadSave', () => {
@@ -19,9 +29,10 @@ describe('loadSave', () => {
     expect(SAVE_KEY).toBe('driftgame.save.v1');
   });
 
-  it('gives defaults when nothing is saved', () => {
+  it('gives a new player the AE86, the start money and version 2', () => {
     expect(loadSave(fakeStorage())).toEqual(DEFAULTS);
     expect(defaultSave()).toEqual(DEFAULTS);
+    expect(STARTER_CAR).toBe('ae86-trueno');
   });
 
   it('gives defaults for broken JSON without throwing', () => {
@@ -30,28 +41,73 @@ describe('loadSave', () => {
     expect(loadSave(fakeStorage({ [SAVE_KEY]: '[1,2]' }))).toEqual(DEFAULTS);
   });
 
-  it('replaces only the invalid fields', () => {
+  it('replaces only the invalid fields of a v2 save', () => {
     const raw = {
-      version: 99, money: -5, totalPoints: 4321,
-      settings: { assist: 'mega', gearbox: 'manual', quality: 'turbo', carDetail: 'ultra', time: 'night', wet: 'ja', sound: false, paint: 7 },
+      version: 2, money: -5, totalPoints: 4321, ownedCars: ['ae86-trueno'], selectedCar: 'ae86-trueno', cars: {}, admin: false,
+      settings: { assist: 'mega', gearbox: 'manual', quality: 'turbo', carDetail: 'ultra', time: 'night', wet: 'ja', sound: false },
     };
-    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify(raw) }))).toEqual({
-      version: 1, money: 0, totalPoints: 4321,
-      settings: { assist: 'high', gearbox: 'manual', quality: 'auto', carDetail: 'auto', time: 'night', wet: false, sound: false, paint: null },
+    expect(loadSave(stored(raw))).toEqual({
+      ...DEFAULTS, totalPoints: 4321,
+      settings: { ...SETTINGS, gearbox: 'manual', time: 'night', sound: false },
     });
-    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify({ money: 'abc', totalPoints: Infinity }) })).money).toBe(0);
-    expect(loadSave(fakeStorage({ [SAVE_KEY]: '{"money": 1e400}' })).money).toBe(0);
-    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify({ money: 12.7 }) })).money).toBe(12);
+    expect(loadSave(stored({ ...raw, money: 'abc' })).money).toBe(START_MONEY);
+    expect(loadSave(fakeStorage({ [SAVE_KEY]: '{"version": 2, "money": 1e400}' })).money).toBe(START_MONEY);
+    expect(loadSave(stored({ ...raw, money: 12.7 })).money).toBe(12);
+    expect(loadSave(stored({ ...raw, money: 0 })).money).toBe(0);      // alt brugt i garagen er ikke en fejl
+  });
+
+  it('upgrades a v1 save: keeps points and settings, owns and selects only the AE86', () => {
+    const save = loadSave(stored(V1));
+    expect(save.version).toBe(2);
+    expect(save.totalPoints).toBe(32100);
+    expect(save.settings).toEqual({ assist: 'medium', gearbox: 'manual', quality: 'low', carDetail: 'light', time: 'night', wet: true, sound: false });
+    expect(save.ownedCars).toEqual(['ae86-trueno']);
+    expect(save.selectedCar).toBe('ae86-trueno');
+    expect(save.admin).toBe(false);
+  });
+
+  it('moves the old Supra paint from settings.paint to cars["supra-a80"].paint', () => {
+    expect(loadSave(stored(V1)).cars).toEqual({ 'supra-a80': { paint: 'Super Red' } });
+    expect(loadSave(stored({ ...V1, settings: { ...V1.settings, paint: null } })).cars).toEqual({});
+    expect(loadSave(stored({ ...V1, settings: { ...V1.settings, paint: 7 } })).cars).toEqual({});
+  });
+
+  it('doubles the money of an old save, because prices doubled, and lifts it to at least START_MONEY', () => {
+    expect(loadSave(stored({ ...V1, money: 50000 })).money).toBe(100000);
+    expect(loadSave(stored({ ...V1, money: 0 })).money).toBe(START_MONEY);
+    expect(loadSave(stored({ ...V1, money: 1000 })).money).toBe(START_MONEY);   // 2000 < 4200
+    expect(loadSave(stored({ ...V1, money: 1e300 })).money).toBe(Number.MAX_SAFE_INTEGER);
+    expect(loadSave(stored({ money: 3000 })).money).toBe(6000);                   // uden versionsnummer = v1
   });
 
   it('gives an old save without Car detail "auto" and keeps everything else', () => {
-    const old = {
-      version: 1, money: 3210, totalPoints: 32100,
-      settings: { assist: 'medium', gearbox: 'manual', quality: 'low', time: 'night', wet: true, sound: false, paint: 'Super Red' },
+    const { carDetail, ...settings } = V1.settings;
+    expect(loadSave(stored({ ...V1, settings })).settings).toEqual({ ...SETTINGS, ...settings, paint: undefined, carDetail: 'auto' });
+  });
+
+  it('keeps owned cars, selected car, paints and admin from a v2 save', () => {
+    const raw = {
+      ...DEFAULTS, money: 999, ownedCars: ['ae86-trueno', 'supra-a80', 'mx5-na'], selectedCar: 'supra-a80',
+      cars: { 'supra-a80': { paint: 'Red' }, 'ae86-trueno': { paint: 'Black' } }, admin: true,
     };
-    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify(old) }))).toEqual({
-      ...old, settings: { ...old.settings, carDetail: 'auto' },
-    });
+    expect(loadSave(stored(raw))).toEqual(raw);
+  });
+
+  it('drops unknown car ids, always owns the AE86 and selects it when the selected car is not owned', () => {
+    const save = loadSave(stored({
+      ...DEFAULTS, ownedCars: ['supra-a80', 'ferrari-f40', 'supra-a80', 7], selectedCar: 's13',
+    }));
+    expect(save.ownedCars).toEqual(['ae86-trueno', 'supra-a80']);
+    expect(save.selectedCar).toBe('ae86-trueno');
+    expect(loadSave(stored({ ...DEFAULTS, ownedCars: 'all', selectedCar: 'ferrari-f40' })).ownedCars).toEqual(['ae86-trueno']);
+  });
+
+  it('ignores broken cars data and a non-boolean admin', () => {
+    expect(loadSave(stored({ ...DEFAULTS, cars: 'x', admin: 'yes' }))).toEqual(DEFAULTS);
+    const save = loadSave(stored({
+      ...DEFAULTS, cars: { 'supra-a80': { paint: 5 }, 'ferrari-f40': { paint: 'Red' }, 's13': { paint: 'Blue' }, 'mx5-na': null },
+    }));
+    expect(save.cars).toEqual({ s13: { paint: 'Blue' } });
   });
 
   it('survives storage that cannot be read at all', () => {
@@ -65,8 +121,9 @@ describe('saveGame', () => {
   it('round-trips: save → load gives the same data', () => {
     const s = fakeStorage();
     const data = {
-      version: 1, money: 8421, totalPoints: 84210,
-      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false, paint: 'Pearly Swirly' },
+      version: 2, money: 8421, totalPoints: 84210,
+      ownedCars: ['ae86-trueno', 'supra-a80'], selectedCar: 'supra-a80', cars: { 'supra-a80': { paint: 'Pearly Swirly' } }, admin: true,
+      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false },
     };
     expect(saveGame(data, s)).toBe(true);
     expect(loadSave(s)).toEqual(data);

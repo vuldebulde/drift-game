@@ -1,7 +1,16 @@
 // Gemte data i browseren (localStorage). Alt der læses, bliver tjekket felt for felt:
 // ødelagte eller ukendte værdier erstattes af standarder, så spillet altid kan starte.
+//
+// Version 2 (del 2b) har ejede biler, den valgte bil, lak pr. bil og admin. En gemning uden version 2 er
+// fra del 1 (version 1) og opgraderes: penge, point og indstillinger bevares, og alle starter med AE86'en.
+
+import { CATALOG } from '../cars/catalog.js';
+import { START_MONEY } from './rating.js';
 
 export const SAVE_KEY = 'driftgame.save.v1';
+/** Startbilen: gratis, ejes altid og kan ikke sælges. */
+export const STARTER_CAR = 'ae86-trueno';
+const KNOWN_CARS = new Set(CATALOG.map(c => c.id));
 
 const CHOICES = {
   assist: ['high', 'medium', 'low', 'off'],
@@ -13,17 +22,48 @@ const CHOICES = {
 
 export function defaultSave() {
   return {
-    version: 1, money: 0, totalPoints: 0,
-    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null },
+    version: 2, money: START_MONEY, totalPoints: 0,
+    ownedCars: [STARTER_CAR], selectedCar: STARTER_CAR, cars: {}, admin: false,
+    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true },
   };
 }
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-const count = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+const count = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(Math.min(v, Number.MAX_SAFE_INTEGER)) : null);
 
 function storageOrNull(storage) {
   if (storage !== undefined) return storage;
   try { return globalThis.localStorage ?? null; } catch { return null; }   // fx blokeret i privat tilstand
+}
+
+function readSettings(raw, out) {
+  const s = isObject(raw.settings) ? raw.settings : {};
+  for (const [key, allowed] of Object.entries(CHOICES)) {
+    if (allowed.includes(s[key])) out.settings[key] = s[key];
+  }
+  if (typeof s.wet === 'boolean') out.settings.wet = s.wet;
+  if (typeof s.sound === 'boolean') out.settings.sound = s.sound;
+}
+
+/** Del 1-gemning: v1-penge blev tjent med $1 pr. 10 point, så de fordobles sammen med priserne (2026-12-15). */
+function upgradeV1(raw, out) {
+  const money = count(raw.money) ?? 0;
+  out.money = Math.max(Math.min(2 * money, Number.MAX_SAFE_INTEGER), START_MONEY);
+  const paint = isObject(raw.settings) ? raw.settings.paint : null;
+  if (typeof paint === 'string') out.cars['supra-a80'] = { paint };   // del 1 kørte kun Supraen
+}
+
+function readV2(raw, out) {
+  out.money = count(raw.money) ?? out.money;
+  const owned = Array.isArray(raw.ownedCars) ? raw.ownedCars.filter(id => KNOWN_CARS.has(id)) : [];
+  out.ownedCars = [...new Set([STARTER_CAR, ...owned])];
+  if (out.ownedCars.includes(raw.selectedCar)) out.selectedCar = raw.selectedCar;
+  if (isObject(raw.cars)) {
+    for (const [id, car] of Object.entries(raw.cars)) {
+      if (KNOWN_CARS.has(id) && isObject(car) && typeof car.paint === 'string') out.cars[id] = { paint: car.paint };
+    }
+  }
+  if (typeof raw.admin === 'boolean') out.admin = raw.admin;
 }
 
 export function loadSave(storage) {
@@ -32,15 +72,10 @@ export function loadSave(storage) {
   try { raw = JSON.parse(storageOrNull(storage)?.getItem(SAVE_KEY) ?? 'null'); } catch { raw = null; }
   if (!isObject(raw)) return out;
 
-  out.money = count(raw.money) ?? out.money;
   out.totalPoints = count(raw.totalPoints) ?? out.totalPoints;
-  const s = isObject(raw.settings) ? raw.settings : {};
-  for (const [key, allowed] of Object.entries(CHOICES)) {
-    if (allowed.includes(s[key])) out.settings[key] = s[key];
-  }
-  if (typeof s.wet === 'boolean') out.settings.wet = s.wet;
-  if (typeof s.sound === 'boolean') out.settings.sound = s.sound;
-  if (typeof s.paint === 'string') out.settings.paint = s.paint;
+  readSettings(raw, out);
+  if (raw.version === 2) readV2(raw, out);
+  else upgradeV1(raw, out);
   return out;
 }
 

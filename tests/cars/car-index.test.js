@@ -32,7 +32,8 @@ describe('carById', () => {
   it('finds a drivable car and gives null for anything else', () => {
     expect(carById('supra-a80')).toBe(SUPRA_A80);
     expect(carById('ae86-trueno')).toBe(DRIVABLE['ae86-trueno']);
-    expect(carById('mx5-na')).toBeNull();          // i bil-listen, men ikke kørbar endnu
+    expect(carById('mx5-na')).toBe(DRIVABLE['mx5-na']);
+    expect(carById('no-such-car')).toBeNull();
     expect(carById('toString')).toBeNull();
     expect(carById(null)).toBeNull();
   });

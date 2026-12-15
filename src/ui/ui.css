@@ -35,6 +35,7 @@ canvas { display: block; }
 
 .hud { position: absolute; inset: 0; font-family: 'Archivo', system-ui, sans-serif;
   font-variant-numeric: tabular-nums; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+.hud[hidden] { display: none; }
 
 /* ---------- combo og tricks, øverst i midten ---------- */
 
@@ -132,8 +133,8 @@ canvas { display: block; }
   border: 1px solid rgba(255, 255, 255, 0.2); font-size: 18px; font-weight: 800; }
 .speedo.redline .speedo-gear { background: var(--hot); border-color: transparent; }
 
-/* I en mørk boks, så den kan aflæses mod lyse himle (solnedgang er standard) */
-.fps { position: absolute; top: 10px; right: 14px; padding: 4px 9px; border-radius: 8px; background: var(--glass);
+/* I en mørk boks, så den kan aflæses mod lyse himle (solnedgang er standard). Til venstre for ⚙. */
+.fps { position: absolute; top: 19px; right: 66px; padding: 4px 9px; border-radius: 8px; background: var(--glass);
   color: rgba(255, 255, 255, 0.85); font-size: 12px; font-weight: 600; }
 
 /* ---------- pausemenu ---------- */
@@ -169,6 +170,66 @@ canvas { display: block; }
 .menu-credits { color: rgba(255, 255, 255, 0.5); font-size: 11px; line-height: 1.5; }
 .menu-credits p { margin: 0; }
 
+/* ---------- pausemenuens knapper og admin-feltet i Settings ---------- */
+
+.menu-actions { display: flex; gap: 8px; margin-top: -8px; }
+.menu-action { padding: 9px 16px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.menu-action:hover { background: rgba(255, 255, 255, 0.14); }
+
+.menu-admin { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px 14px; margin: 0; }
+.menu-admin-row { display: flex; gap: 6px; }
+.menu-field { flex: 1; min-width: 0; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 14px; }
+.menu-admin .menu-hint { margin: 0; }
+
+/* ---------- tandhjulet og pengene øverst til højre (alle skærme) ---------- */
+
+.gear-button { position: fixed; top: 10px; right: 12px; z-index: 5; width: 42px; height: 42px; padding: 0;
+  display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+  background: var(--glass); color: #fff; cursor: pointer; pointer-events: auto;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.gear-button:hover { background: rgba(40, 40, 46, 0.75); }
+.gear-button:focus-visible { outline: 2px solid var(--heat-text); outline-offset: 3px; }
+.gear-button[hidden] { display: none; }
+
+.screen-money { position: absolute; top: 10px; right: 66px; padding: 7px 16px; border-radius: 12px; background: var(--glass);
+  font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; pointer-events: auto; }
+.screen-money::first-letter { color: var(--heat-text); }
+
+/* ---------- besked øverst, der forsvinder igen (fx en bil, der ikke kunne hentes) ---------- */
+
+.notice { position: fixed; top: 64px; left: 50%; z-index: 6; transform: translateX(-50%); max-width: min(90vw, 520px);
+  padding: 10px 18px; border-radius: 12px; background: rgba(14, 15, 18, 0.82); border: 1px solid rgba(255, 178, 31, 0.6);
+  font-size: 15px; font-weight: 700; line-height: 1.4; text-align: center; animation: chip-in 240ms ease-out; }
+.notice[hidden] { display: none; }
+
+/* ---------- startmenuen ---------- */
+
+.main-menu { position: fixed; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(6, 7, 9, 0.78) 0%, rgba(6, 7, 9, 0.42) 34%, rgba(6, 7, 9, 0) 62%); }
+.main-menu[hidden] { display: none; }
+.main-column { position: absolute; top: 0; bottom: 0; left: clamp(28px, 6vw, 96px); display: flex; flex-direction: column;
+  justify-content: center; align-items: flex-start; pointer-events: auto; }
+/* Titlen: bred, kursiv og tung – som et klistermærke på en bagrude. Varme-stregen under er dækspor. */
+.main-title { position: relative; margin: 0 0 clamp(28px, 5vh, 48px); font-size: clamp(76px, 10.5vw, 156px); font-weight: 900;
+  font-style: italic; font-stretch: 125%; letter-spacing: -0.035em; line-height: 0.86;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.5); }
+.main-title::after { content: ''; position: absolute; left: 0.06em; bottom: -0.16em; width: 1.6em; height: 0.07em;
+  border-radius: 99px; background: var(--heat); transform: skewX(-24deg); box-shadow: 0 0 18px rgba(255, 140, 30, 0.6); }
+.main-items { display: grid; justify-items: start; gap: 4px; }
+.main-item { display: flex; align-items: center; gap: 12px; padding: 7px 18px 8px 14px; margin-left: -14px; border: 0;
+  border-radius: 12px; background: none; color: #fff; font: inherit; font-size: clamp(24px, 2.5vw, 34px); font-weight: 800;
+  font-stretch: 110%; letter-spacing: -0.01em; line-height: 1.1; cursor: pointer; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.main-item[hidden] { display: none; }
+.main-item[data-current] { background: var(--heat); color: var(--heat-ink); text-shadow: none;
+  box-shadow: 0 8px 26px rgba(255, 120, 30, 0.38); }
+.main-item:focus-visible { outline: none; }       /* fremhævningen er fokus-markeringen */
+.main-item:disabled { color: rgba(255, 255, 255, 0.38); cursor: default; }
+.soon { padding: 3px 9px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 99px; color: rgba(255, 255, 255, 0.55);
+  font-size: 12px; font-weight: 700; font-stretch: 100%; letter-spacing: 0; text-shadow: none; }
+.main-car { margin: clamp(32px, 6vh, 56px) 0 0; color: var(--dim); font-size: 15px; font-weight: 600; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hud *, .menu * { animation: none !important; transition: none !important; }
+  .hud *, .menu *, .notice { animation: none !important; transition: none !important; }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createHud } from '../../src/ui/hud.js';
 import { createPauseMenu } from '../../src/ui/pause-menu.js';
 
@@ -157,6 +157,37 @@ describe('createHud: errors', () => {
   });
 });
 
+describe('createHud: visibility and notices', () => {
+  it('hud can be hidden and shown', () => {
+    hud.setVisible(false);
+    expect(root.querySelector('.hud').hidden).toBe(true);
+    hud.setVisible(true);
+    expect(root.querySelector('.hud').hidden).toBe(false);
+  });
+
+  it('a notice shows at the top, is replaced by a newer one and disappears after 6 s', () => {
+    vi.useFakeTimers();
+    try {
+      const notices = () => root.querySelectorAll('[data-hud="notice"]');
+      hud.showNotice('First');
+      hud.showNotice('Second');
+      expect(notices()).toHaveLength(1);
+      expect(notices()[0].textContent).toBe('Second');
+      expect(notices()[0].hidden).toBe(false);
+      expect(notices()[0].getAttribute('role')).toBe('status');
+      vi.advanceTimersByTime(5900);
+      expect(notices()[0].hidden).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(notices()[0].hidden).toBe(true);
+      hud.setVisible(false);                        // også i garagen, hvor HUD'en er skjult
+      hud.showNotice('In the garage');
+      expect(notices()[0].hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('createPauseMenu', () => {
   const settings = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, paint: null };
   let changes, menu;
@@ -246,6 +277,28 @@ describe('createPauseMenu', () => {
     const text = root.querySelector('[data-hud="menu"]').textContent;
     expect(text).toContain('Handbrake');
     expect(text).toContain('Car: test credit');
+  });
+
+  it('pause menu: Garage and Main menu buttons call back', () => {
+    root.innerHTML = '';
+    const calls = [];
+    const m = createPauseMenu(root, { ...settings }, () => {}, {
+      paints: ['Red'], onGarage: () => calls.push('garage'), onMainMenu: () => calls.push('menu'),
+    });
+    m.open();
+    const byText = text => [...root.querySelectorAll('button')].find(b => b.textContent === text);
+    byText('Garage').click();
+    byText('Main menu').click();
+    expect(calls).toEqual(['garage', 'menu']);
+  });
+
+  it('pause menu: setPaints swaps the paint buttons for the new car and marks its paint', () => {
+    menu.setPaints(['White', 'Black'], 'Black');
+    const labels = [...root.querySelectorAll('[data-group="paint"] button')].map(b => b.textContent);
+    expect(labels).toEqual(['White', 'Black']);
+    expect(button('paint', 'Black').getAttribute('aria-pressed')).toBe('true');
+    button('paint', 'White').click();
+    expect(changes).toEqual([{ paint: 'White' }]);
   });
 
   it('toggle opens and closes', () => {

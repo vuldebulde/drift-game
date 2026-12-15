@@ -7,6 +7,7 @@ const FRAME_MS = 1000 / 30;
 const TRICK_MS = 2200;                       // så længe en trick-chip bliver hængende
 const FLASH_MS = { lost: 1400, banked: 1700 };
 const MAX_TRICKS = 4;
+const NOTICE_MS = 6000;
 const REDLINE = 0.9;
 const SVG = 'http://www.w3.org/2000/svg';
 const ARC = 'M 20 140 A 120 120 0 0 1 260 140';  // halvcirkel, radius 120
@@ -92,6 +93,8 @@ export function createHud(root, { now = () => performance.now() } = {}) {
   const text = (key, e, value) => put(key, value, v => { e.textContent = v; });
 
   let error = null;           // fejlboksen laves først, når der er en fejl at vise
+  let notice = null;          // beskeden øverst (uden for .hud, så den også ses i menuerne)
+  let noticeTimer = null;
   let lastWrite = -Infinity;
   let flash = null;          // { state: 'lost' | 'banked', points, until }
   let bumpPending = false;
@@ -130,6 +133,24 @@ export function createHud(root, { now = () => performance.now() } = {}) {
       put('revs', revs, v => arcFill.setAttribute('stroke-dasharray', `${v} ${ARC_LEN + 20}`));
       put('redline', view.rpmFrac > REDLINE, v => dash.classList.toggle('redline', v));
       text('fps', fps, `${Math.round(view.fps)} fps, ${view.qualityName}`);
+    },
+
+    /** HUD'en vises kun under kørsel. */
+    setVisible(visible) { hud.hidden = !visible; },
+
+    /**
+     * En besked øverst, der forsvinder efter 6 s – til fejl, man kan leve med (fx en bil, der ikke kunne
+     * hentes på skolens wifi). En ny besked erstatter den gamle. Ses også, når HUD'en er skjult.
+     */
+    showNotice(message) {
+      if (!notice) {
+        notice = el('div', 'notice', 'notice', root);
+        notice.setAttribute('role', 'status');
+      }
+      notice.textContent = message;
+      notice.hidden = false;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { notice.hidden = true; }, NOTICE_MS);
     },
 
     /** Viser et problem, spilleren selv skal gøre noget ved (fx genindlæse siden). Erstatter en tidligere besked. */

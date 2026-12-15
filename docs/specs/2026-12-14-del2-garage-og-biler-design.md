@@ -254,7 +254,7 @@ Seks lydtyper: R4 uden turbo, R4 turbo, wankel, R6 uden turbo, R6 turbo og V8 me
 
 **Tilgange (du overlod valget til mig):**
 
-1. **Valgt: modellens egen plade får spillets tekst.** Bil-scriptet finder pladen i hver model (som `LicensePlate` på AE86'en og `numberplate` på Supraen), giver den sit eget materiale og UV'er, der dækker hele pladen. Spillet tegner teksten på et `<canvas>` og bruger det som tekstur (én fælles tekstur til alle biler). Pladen sidder derfor præcis, hvor modellens kunstner satte den, og har bilens form.
+1. **Valgt: modellens egen plade får spillets tekst.** Bilens fil siger, hvilken del af modellen der er pladen (som materialet `LicensePlate` på AE86'en og `numberplate` på Supraen). Når spillet henter bilen, får pladen et nyt materiale og nye UV'er, der dækker hele pladen. Det sker i spillet og ikke i bil-scriptet, fordi bilen dér allerede vender rigtigt (fronten mod +z), så teksten altid står rigtigt for og bag uden indstillinger pr. bil. Spillet tegner teksten på et `<canvas>` og bruger det som tekstur. Der er én tekstur pr. pladeformat, så skriften aldrig bliver strakt, og de deles af alle biler. Pladen sidder derfor præcis, hvor modellens kunstner satte den, og har bilens form.
 2. **En plade, vi selv sætter på, pr. bil (koordinater i bilens fil).** Den er ens på alle biler, men kræver håndplacering på 14 biler, og modellens egen plade skal skjules. **Bruges kun som reserve** for en model uden plade.
 3. **Teksten bages ind i teksturen, når bil-scriptet kører.** Den er udelukket, fordi spilleren skriver teksten i spillet.
 

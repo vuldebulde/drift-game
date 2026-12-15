@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { carDetailFor, modelUrl, carById, DRIVABLE } from '../../src/cars/index.js';
+import { carDetailFor, modelUrl, carById, DRIVABLE, creditLines } from '../../src/cars/index.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
 
 describe('carDetailFor', () => {
@@ -35,5 +35,33 @@ describe('carById', () => {
     expect(carById('mx5-na')).toBeNull();          // i bil-listen, men ikke kørbar endnu
     expect(carById('toString')).toBeNull();
     expect(carById(null)).toBeNull();
+  });
+});
+
+describe('creditLines', () => {
+  it('credits every drivable car and each engine recording once, then skies and font', () => {
+    const lines = creditLines();
+    const cars = Object.values(DRIVABLE);
+    for (const def of cars) expect(lines).toContain(`Car: ${def.credit}`);
+    const sounds = [...new Set(cars.filter(d => d.engineSound).map(d => d.engineSound.credit))];
+    for (const credit of sounds) expect(lines.filter(l => l === `Engine sound: ${credit}`)).toHaveLength(1);
+    expect(lines.slice(-2)).toEqual([
+      'Skies and asphalt: Poly Haven (CC0)',
+      'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
+    ]);
+  });
+
+  it('lists a recording two cars share only once', () => {
+    const sound = { credit: '"Revs" by someone (CC0)' };
+    const lines = creditLines([
+      { credit: 'car A (CC BY 4.0)', engineSound: sound },
+      { credit: 'car B (CC BY 4.0)', engineSound: sound },
+      { credit: 'car C (CC BY 4.0)', engineSound: null },
+    ]);
+    expect(lines.slice(0, 4)).toEqual([
+      'Car: car A (CC BY 4.0)', 'Car: car B (CC BY 4.0)', 'Car: car C (CC BY 4.0)',
+      'Engine sound: "Revs" by someone (CC0)',
+    ]);
+    expect(lines).toHaveLength(6);
   });
 });

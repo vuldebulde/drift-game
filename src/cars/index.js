@@ -30,3 +30,17 @@ export function carDetailFor(setting, qualityLevel) {
 export function modelUrl(def, detail) {
   return def.model.files[detail] ?? def.model.files.high;
 }
+
+/**
+ * Linjerne til credits i Settings og pausemenuen: hver bil, hver motoroptagelse én gang (to biler kan
+ * dele en), og til sidst himlene og skrifttypen. Hele listen står også i public/assets/CREDITS.md.
+ */
+export function creditLines(defs = Object.values(DRIVABLE)) {
+  const sounds = [...new Set(defs.filter(d => d.engineSound).map(d => d.engineSound.credit))];
+  return [
+    ...defs.map(d => `Car: ${d.credit}`),
+    ...sounds.map(credit => `Engine sound: ${credit}`),
+    'Skies and asphalt: Poly Haven (CC0)',
+    'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
+  ];
+}

@@ -7,7 +7,7 @@ import { createEnvironment } from './render/environment.js';
 import { createShowroom } from './render/showroom.js';
 import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
-import { DRIVABLE, carById, carDetailFor, modelUrl } from './cars/index.js';
+import { DRIVABLE, carById, carDetailFor, modelUrl, creditLines } from './cars/index.js';
 import { loadCarModel } from './cars/load-car-model.js';
 import { disposeModel } from './cars/dispose-model.js';
 import { createModelSlot } from './cars/model-slot.js';
@@ -240,14 +240,7 @@ document.addEventListener('visibilitychange', () => syncSound());
 
 // ---- Menuerne ----
 
-const CREDITS = [
-  ...Object.values(DRIVABLE).flatMap(d => [
-    `${d.name}: ${d.credit}`,
-    ...(d.engineSound ? [`${d.name} engine sound: ${d.engineSound.credit}`] : []),
-  ]),
-  'Skies and asphalt: Poly Haven (CC0)',
-  'Font: Archivo by Omnibus-Type (SIL Open Font License 1.1)',
-];
+const CREDITS = creditLines();
 
 /** En indstilling er ændret (pausemenuen eller Settings): gør den til virkelighed og gem den. */
 function applySetting(change) {

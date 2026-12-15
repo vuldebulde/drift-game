@@ -69,10 +69,21 @@ export function makeGlassMaterial() {
   });
 }
 
-/** Erstatter alle materialer med transmission > 0 med vores tonede glas. */
-export function fixMaterials(root) {
+/**
+ * Fjerner den dyre transmission fra alle materialer. Bilens ruder (`glassNames`, materialenavne fra
+ * bil-filen) bliver til vores tonede glas; andet glas med transmission, fx farvede lygteglas, beholder
+ * sin farve og tekstur og bliver almindeligt gennemsigtigt.
+ */
+export function fixMaterials(root, glassNames = []) {
   const glass = makeGlassMaterial();
-  const fix = m => (m && m.transmission > 0 ? glass : m);
+  const fix = m => {
+    if (!m || !(m.transmission > 0)) return m;
+    if (glassNames.includes(m.name)) return glass;
+    m.transmission = 0;
+    m.transparent = true;
+    m.needsUpdate = true;
+    return m;
+  };
   root.traverse(o => {
     if (!o.isMesh) return;
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
@@ -179,7 +190,7 @@ async function prepareVariants(gltf, root, model) {
         gltf.parser.assignFinalMaterial(e.mesh);
       }
       stripTextures(root, model.hideTextures);
-      fixMaterials(root);
+      fixMaterials(root, model.glassMaterials);
     },
   };
 }
@@ -197,7 +208,7 @@ export async function loadCarModel(def, ctx, url = def.model.files.high) {
 
   hideNodes(scene, model.hideNodes);
   stripTextures(scene, model.hideTextures);
-  fixMaterials(scene);
+  fixMaterials(scene, model.glassMaterials);
 
   const root = new THREE.Group();
   root.name = def.id;

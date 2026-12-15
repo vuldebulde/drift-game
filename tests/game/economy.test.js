@@ -48,8 +48,10 @@ describe('money per minute', () => {
     expect(points).toBeGreaterThan(5000);
   });
 
-  it('MONEY_PER_MINUTE matches the measured rate within ±25 %', () => {
-    expect(MONEY_PER_MINUTE).toBeGreaterThan(0.75 * measured);
-    expect(MONEY_PER_MINUTE).toBeLessThan(1.25 * measured);
+  // ±10 %: tallet skal være det målte, ikke kanten af et bredt bånd, så små fysik-ændringer ikke gør testen rød.
+  it('MONEY_PER_MINUTE is the measured rate within ±10 %', () => {
+    const msg = `measured ${measured.toFixed(0)} $/min from ${points} points`;
+    expect(MONEY_PER_MINUTE, msg).toBeGreaterThan(0.9 * measured);
+    expect(MONEY_PER_MINUTE, msg).toBeLessThan(1.1 * measured);
   });
 });

@@ -16,10 +16,10 @@ const PRICE_EXPONENT = 2.72;
 
 /**
  * Penge pr. minut almindelig drift med AE86'en, målt i tests/game/economy.test.js: et simuleret minut på
- * High (fire drifts á 11 s) giver ≈ 15.600 point = $1.558, og en almindelig spiller tjener halvdelen.
+ * High (fire drifts á 11 s) giver 20.772 point = $2.077, og en almindelig spiller tjener halvdelen ($1.039).
  * Justeres efter vennernes spil – alle priser følger med, fordi de er regnet i minutter.
  */
-export const MONEY_PER_MINUTE = 780;
+export const MONEY_PER_MINUTE = 1040;
 /** Startpengene: et par minutters drift – ikke nok til en ny bil (del 3: de første tuning-dele). */
 export const START_MONEY = roundHundred(2 * MONEY_PER_MINUTE);
 /** Salgspris = denne andel af, hvad bilen koster i butikken med sin nuværende Rating. */

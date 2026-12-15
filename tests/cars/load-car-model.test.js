@@ -109,18 +109,33 @@ describe('findWheels', () => {
 });
 
 describe('fixMaterials', () => {
-  it('replaces transmission glass with our tinted glass and leaves other materials alone', () => {
+  it('replaces the car’s named window glass with our tinted glass and leaves other materials alone', () => {
     const root = new THREE.Group();
-    const glass = mesh('Window', new THREE.MeshPhysicalMaterial({ transmission: 1 }));
+    const glass = mesh('Window', new THREE.MeshPhysicalMaterial({ name: 'glass', transmission: 1 }));
     const paintMat = new THREE.MeshPhysicalMaterial({ clearcoat: 1 });
     const paint = mesh('Paint', paintMat);
     root.add(glass, paint);
-    fixMaterials(root);
+    fixMaterials(root, ['glass']);
     expect(glass.material.transmission).toBe(0);
     expect(glass.material.transparent).toBe(true);
     expect(glass.material.opacity).toBeCloseTo(0.32, 6);
     expect(glass.material.color.getHex()).toBe(0x0e1216);
     expect(paint.material).toBe(paintMat);
+  });
+
+  // AE86'ens lygteglas har transmission og en rød/orange tekstur: det må ikke blive til mørkt ruder-glas.
+  it('keeps the colour of a lamp lens with transmission that is not window glass, without the costly transmission', () => {
+    const root = new THREE.Group();
+    const map = new THREE.Texture();
+    const lensMat = new THREE.MeshPhysicalMaterial({ name: 'LampCovers', transmission: 0.87, map, transparent: true });
+    const lens = mesh('Tail light', lensMat);
+    const glass = mesh('Window', new THREE.MeshPhysicalMaterial({ name: 'glass', transmission: 1 }));
+    root.add(lens, glass);
+    fixMaterials(root, ['glass']);
+    expect(lens.material.name).toBe('LampCovers');
+    expect(lens.material.map).toBe(map);
+    expect(lens.material.transmission).toBe(0);
+    expect(glass.material.color.getHex()).toBe(0x0e1216);
   });
 });
 

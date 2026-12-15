@@ -43,6 +43,7 @@ export const SUPRA_A80 = {
     },
     hideNodes: ['Object_2'],       // en løs flade et stykke under bilen
     hideTextures: [],
+    glassMaterials: ['glass'],      // ruderne; bliver til tonet glas uden transmission (load-car-model.js)
     paint: {
       material: 'carpaint',
       // Fabriksfarver fra A80'ens farveliste (farvekoderne er tilnærmede sRGB-værdier)

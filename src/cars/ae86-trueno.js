@@ -35,6 +35,7 @@ export const AE86_TRUENO = {
     steerNodes: { fl: 'FL_Caliper', fr: 'FR_Caliper', rl: 'RL_Caliper', rr: 'RR_Caliper' },
     hideNodes: [],
     hideTextures: [],
+    glassMaterials: [],             // ruderne ('Windows') har ingen transmission; lygteglassene beholder farven
     paint: {
       material: 'Primary',         // overdelen; `Secondary` er den sorte underdel (to-farvet som fra fabrikken)
       // Trueno'ens fabriksfarver over sort (koderne er tilnærmede sRGB-værdier):

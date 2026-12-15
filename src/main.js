@@ -9,6 +9,7 @@ import { DRIFT_PAD } from './tracks/drift-pad.js';
 import { buildTrack } from './tracks/build-track.js';
 import { DRIVABLE, carById, carDetailFor, modelUrl, creditLines } from './cars/index.js';
 import { loadCarModel } from './cars/load-car-model.js';
+import { setPlateText } from './cars/plate-art.js';
 import { disposeModel } from './cars/dispose-model.js';
 import { createModelSlot } from './cars/model-slot.js';
 import { createCarStage } from './cars/car-stage.js';
@@ -58,6 +59,7 @@ const loading = createLoadingBar(hudRoot);
 
 // Gemningen: penge, ejede biler, lak pr. bil og indstillinger (ødelagte data giver bare standarder).
 const save = loadSave();
+setPlateText(save.plate);               // spillerens nummerplade på alle bilerne
 const persist = () => saveGame(save);
 const garage = createGarage(save, { drivable: new Set(Object.keys(DRIVABLE)) });
 const selectedDef = () => carById(save.selectedCar) ?? carById(STARTER_CAR);

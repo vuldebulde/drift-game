@@ -129,6 +129,13 @@ describe.each(Object.values(DRIVABLE))('drivable: $name', car => {
     expect(Math.abs(car.physics.mass / entry.weightKg - 1)).toBeLessThan(0.03);
   });
 
+  it('says where its plate is in exactly one way', () => {
+    const plate = car.model.plate ?? {};
+    const ways = ['materials', 'nodes', 'mounts'].filter(k => plate[k] !== undefined);
+    expect(ways).toHaveLength(1);
+    expect(plate[ways[0]].length).toBeGreaterThan(0);
+  });
+
   it('has four-wheel drive exactly when the car list says awd', () => {
     expect(Boolean(car.physics.awd)).toBe(entry.drive === 'awd');
   });

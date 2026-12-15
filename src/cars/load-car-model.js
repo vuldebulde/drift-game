@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { splitWheelParts } from './split-wheels.js';
+import { plateUVs } from './plate-uv.js';
+import { plateMaterial } from './plate-art.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -88,6 +90,53 @@ export function fixMaterials(root, glassNames = []) {
     if (!o.isMesh) return;
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
   });
+}
+
+/**
+ * Sætter spillerens nummerplade på bilen (spec §5.11). `plate` siger, hvor pladen er, på én af tre måder:
+ * `{ materials: [navne] }` (meshes med det materiale), `{ nodes: [navne] }` (meshes med det navn eller under en
+ * node med det navn) eller `{ mounts: [{ x, y, z, width, height }] }` (en ny plade i bilens rum, der vender
+ * udad: z > 0 frem, z < 0 bagud). `root` er bilens rum: +z frem, y op. Pladerne får nye UV'er (plate-uv.js) og
+ * det delte plademateriale. Returnerer antallet af plader.
+ */
+export function applyPlate(root, plate, materialFor = plateMaterial) {
+  if (!plate) return 0;
+  const targets = [];
+  if (plate.materials) {
+    const names = new Set(plate.materials);
+    root.traverse(o => { if (o.isMesh && [o.material].flat().some(m => names.has(m?.name))) targets.push(o); });
+  } else if (plate.nodes) {
+    const names = new Set(plate.nodes.flatMap(n => [n, THREE.PropertyBinding.sanitizeNodeName(n)]));
+    const marked = new Set();
+    root.traverse(o => { if (names.has(o.name)) o.traverse(c => { if (c.isMesh && !marked.has(c)) { marked.add(c); targets.push(c); } }); });
+  } else if (plate.mounts) {
+    const parent = root.getObjectByName('body') ?? root;
+    root.updateMatrixWorld(true);
+    for (const m of plate.mounts) {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(m.width, m.height));
+      mesh.name = 'GamePlateMount';
+      mesh.position.copy(parent.worldToLocal(root.localToWorld(new THREE.Vector3(m.x, m.y, m.z))));
+      if (m.z < 0) mesh.rotation.y = Math.PI;     // bagpladen vender bagud
+      mesh.castShadow = mesh.receiveShadow = true;
+      parent.add(mesh);
+      targets.push(mesh);
+    }
+  }
+
+  root.updateMatrixWorld(true);
+  const toCar = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const mesh of targets) {
+    mesh.geometry = mesh.geometry.clone();          // to plader kan dele geometri, men skal have hver sine UV'er
+    const pos = mesh.geometry.getAttribute('position');
+    m.multiplyMatrices(toCar, mesh.matrixWorld);
+    const points = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) v.fromBufferAttribute(pos, i).applyMatrix4(m).toArray(points, 3 * i);
+    const { uv, aspect } = plateUVs(points);
+    mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    mesh.material = materialFor(aspect);
+  }
+  return targets.length;
 }
 
 /** Skjuler noder ud fra deres glTF-navn (GLTFLoader erstatter fx mellemrum med _). */
@@ -228,6 +277,8 @@ export async function loadCarModel(def, ctx, url = def.model.files.high, onProgr
   seatOnTires(root, wheels);
 
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const plates = applyPlate(root, model.plate);
+  if (model.plate && plates === 0) console.warn(`${def.id}: fandt ingen nummerplade (model.plate)`);
 
   const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
   const measured = {
@@ -246,7 +297,7 @@ export async function loadCarModel(def, ctx, url = def.model.files.high, onProgr
   const variants = model.paint ? createPaintSwitcher(root, model.paint) : await prepareVariants(gltf, root, model);
   if (model.paint) variants.set(variants.names[0]);
   return {
-    root, body, wheels, measured,
+    root, body, wheels, measured, plates,
     paintVariants: variants.names,
     setPaint: variants.set,
   };

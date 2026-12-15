@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { findWheels, fixMaterials, hideNodes, stripTextures, seatOnTires, createPaintSwitcher } from '../../src/cars/load-car-model.js';
+import { findWheels, fixMaterials, hideNodes, stripTextures, seatOnTires, createPaintSwitcher, applyPlate } from '../../src/cars/load-car-model.js';
 import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
 
 const mesh = (name, material = new THREE.MeshStandardMaterial()) => {
@@ -262,5 +262,101 @@ describe('createPaintSwitcher', () => {
   it('refuses a colour the car does not have', () => {
     const { root } = paintedCar();
     expect(() => createPaintSwitcher(root, PAINT).set('Pink')).toThrow(/Pink/);
+  });
+});
+
+describe('applyPlate', () => {
+  /** En bil i bilens rum: root i origo, body flyttet som efter tyngdepunkts-flytningen, og en plade for og bag. */
+  function plated({ yaw = 0 } = {}) {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    body.name = 'body';
+    body.position.set(0.1, 0, -0.3);
+    root.add(body);
+    const scene = new THREE.Group();
+    scene.rotation.y = yaw;
+    body.add(scene);
+    const plateMat = new THREE.MeshStandardMaterial({ name: 'LicensePlate' });
+    const plate = (z, name) => {
+      const m = mesh(name, plateMat);
+      m.geometry = new THREE.PlaneGeometry(0.4, 0.1);
+      m.position.set(0, 0.35, z);
+      scene.add(m);
+      return m;
+    };
+    // Med yaw = π peger modellens front mod −z: forpladen ligger så ved lokal z = −2.
+    const s = yaw ? -1 : 1;
+    const front = plate(s * 2, 'PlateFront'), rear = plate(-s * 2, 'PlateRear');
+    scene.add(mesh('Door'));
+    return { root, body, front, rear };
+  }
+  const shared = new THREE.MeshStandardMaterial({ name: 'GamePlate' });
+  const stub = aspects => aspect => { aspects.push(aspect); return shared; };
+  /** u ved pladens venstre og højre kant i bilens rum (x −0,2 og 0,2 efter body-flytningen). */
+  function uAtCarX(root, m) {
+    root.updateMatrixWorld(true);
+    const pos = m.geometry.getAttribute('position'), uv = m.geometry.getAttribute('uv');
+    const pts = [];
+    for (let i = 0; i < pos.count; i++) {
+      const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      pts.push([p.x, uv.getX(i)]);
+    }
+    pts.sort((a, b) => a[0] - b[0]);
+    return [pts[0][1], pts.at(-1)[1]];
+  }
+
+  it('gives meshes with the plate material the shared plate material and new UVs', () => {
+    const { root, front, rear } = plated();
+    const aspects = [];
+    expect(applyPlate(root, { materials: ['LicensePlate'] }, stub(aspects))).toBe(2);
+    expect(front.material).toBe(shared);
+    expect(rear.material).toBe(shared);
+    expect(root.getObjectByName('Door').material).not.toBe(shared);
+    expect(aspects[0]).toBeCloseTo(4, 6);
+    const [left, right] = uAtCarX(root, front);
+    expect(left).toBeCloseTo(0, 6);
+    expect(right).toBeCloseTo(1, 6);
+    const [rl, rr] = uAtCarX(root, rear);
+    expect(rl).toBeCloseTo(1, 6);
+    expect(rr).toBeCloseTo(0, 6);
+  });
+
+  it('finds plates by node name too', () => {
+    const { root, front, rear } = plated();
+    expect(applyPlate(root, { nodes: ['PlateRear'] }, stub([]))).toBe(1);
+    expect(rear.material).toBe(shared);
+    expect(front.material).not.toBe(shared);
+  });
+
+  it('adds a plate facing outwards at each mount', () => {
+    const { root, body } = plated();
+    const n = applyPlate(root, { mounts: [{ x: 0, y: 0.4, z: -2.2, width: 0.52, height: 0.11 }] }, stub([]));
+    expect(n).toBe(1);
+    const added = body.children.find(o => o.material === shared);
+    root.updateMatrixWorld(true);
+    expect(added.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(6))).toEqual([0, 0.4, -2.2]);
+    expect(added.getWorldDirection(new THREE.Vector3()).z).toBeCloseTo(-1, 6);
+    const [left, right] = uAtCarX(root, added);
+    expect(left).toBeCloseTo(1, 6);
+    expect(right).toBeCloseTo(0, 6);
+  });
+
+  it('works in the car space: a model turned by yawOffset still reads right', () => {
+    const { root, front } = plated({ yaw: Math.PI });
+    applyPlate(root, { materials: ['LicensePlate'] }, stub([]));
+    root.updateMatrixWorld(true);
+    expect(front.getWorldPosition(new THREE.Vector3()).z).toBeGreaterThan(0);
+    const [left, right] = uAtCarX(root, front);
+    expect(left).toBeCloseTo(0, 6);
+    expect(right).toBeCloseTo(1, 6);
+  });
+
+  it('gives two meshes that share one geometry their own UVs', () => {
+    const { root, front, rear } = plated();
+    rear.geometry = front.geometry;
+    applyPlate(root, { materials: ['LicensePlate'] }, stub([]));
+    expect(rear.geometry).not.toBe(front.geometry);
+    expect(uAtCarX(root, front)[0]).toBeCloseTo(0, 6);
+    expect(uAtCarX(root, rear)[0]).toBeCloseTo(1, 6);
   });
 });

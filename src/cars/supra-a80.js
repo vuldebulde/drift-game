@@ -42,6 +42,7 @@ export const SUPRA_A80 = {
       steer: ['brake_disc1'],      // bremsekaliberen
     },
     hideNodes: ['Object_2'],       // en løs flade et stykke under bilen
+    plate: { materials: ['numberplate'] },   // for og bag: viser spillerens plade (spec §5.11)
     hideTextures: [],
     glassMaterials: ['glass'],      // ruderne; bliver til tonet glas uden transmission (load-car-model.js)
     paint: {

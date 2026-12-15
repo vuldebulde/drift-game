@@ -25,6 +25,20 @@ describe('disposeModel', () => {
     for (const d of [map, normal, geo, paint, glass, other, window.geometry]) expect(d.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves shared plate materials and their textures alone', () => {
+    const map = spy(new THREE.Texture());
+    map.userData.shared = true;
+    const plate = spy(new THREE.MeshStandardMaterial({ map }));
+    plate.userData.shared = true;
+    const geo = spy(new THREE.PlaneGeometry());
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(geo, plate));
+    disposeModel(root);
+    expect(plate.dispose).not.toHaveBeenCalled();
+    expect(map.dispose).not.toHaveBeenCalled();
+    expect(geo.dispose).toHaveBeenCalledTimes(1);
+  });
+
   it('takes the model out of the scene', () => {
     const scene = new THREE.Scene();
     const root = new THREE.Group();

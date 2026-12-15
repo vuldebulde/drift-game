@@ -34,6 +34,7 @@ export const AE86_TRUENO = {
     wheelNodes: { fl: 'FL_Wheel', fr: 'FR_Wheel', rl: 'RL_Wheel', rr: 'RR_Wheel' },
     steerNodes: { fl: 'FL_Caliper', fr: 'FR_Caliper', rl: 'RL_Caliper', rr: 'RR_Caliper' },
     hideNodes: [],
+    plate: { materials: ['LicensePlate'] },   // for og bag: viser spillerens plade (spec §5.11)
     hideTextures: [],
     glassMaterials: [],             // ruderne ('Windows') har ingen transmission; lygteglassene beholder farven
     paint: {

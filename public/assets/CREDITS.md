@@ -41,6 +41,9 @@ står præget i dæksidens normal map (Pirelli P Zero), er varemærker og ikke o
 gratis fanspil, der deles med venner og ikke tjener penge. Baglygte-teksturen er et skærmbillede af en farvepalet med et logo i hjørnet; den del af
 billedet bruges ikke af modellen.
 
+Nummerpladerne: på alle de kørbare biler viser modellens egen nummerplade spillerens egen tekst (spillet
+tegner den og lægger nye UV'er på pladen, når bilen hentes). Bilernes originale pladetekster vises ikke.
+
 ## Lyd – `sounds/`
 
 | Fil | Kilde | Licens |

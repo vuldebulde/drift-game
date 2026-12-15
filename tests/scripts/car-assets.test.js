@@ -6,8 +6,8 @@ import draco3d from 'draco3dgltf';
 
 const LIMITS = { high: { triangles: 150000, texture: 2048 }, light: { triangles: 50000, texture: 1024 } };
 const CARS = [
-  { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary' },
-  { id: 'supra-a80', nodes: [], paint: 'carpaint' },
+  { id: 'ae86-trueno', nodes: ['FL_Wheel', 'FR_Wheel', 'RL_Wheel', 'RR_Wheel', 'FL_Caliper', 'RR_Caliper'], paint: 'Primary', plate: 'LicensePlate' },
+  { id: 'supra-a80', nodes: [], paint: 'carpaint', plate: 'numberplate' },
 ];
 
 let io;
@@ -42,10 +42,11 @@ describe.each(CARS)('$id', car => {
       expect(s.largest).toBeLessThanOrEqual(LIMITS[variant].texture);
     });
 
-    it(`${variant}: keeps its wheel nodes and paint material`, async () => {
+    it(`${variant}: keeps its wheel nodes, paint material and plate material`, async () => {
       const s = await stats(car.id, variant);
       for (const name of car.nodes) expect(s.nodes.has(name), name).toBe(true);
-      expect(s.materials.has(car.paint)).toBe(true);
+      expect(s.materials.has(car.paint), car.paint).toBe(true);
+      if (car.plate) expect(s.materials.has(car.plate), car.plate).toBe(true);
     });
   }
 });

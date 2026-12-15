@@ -98,9 +98,10 @@ export function fixMaterials(root, glassNames = [], glassOpacity = GLASS_OPACITY
 /**
  * Sætter spillerens nummerplade på bilen (spec §5.11). `plate` siger, hvor pladen er, på én af tre måder:
  * `{ materials: [navne] }` (meshes med det materiale), `{ nodes: [navne] }` (meshes med det navn eller under en
- * node med det navn) eller `{ mounts: [{ x, y, z, width, height }] }` (en ny plade i bilens rum, der vender
- * udad: z > 0 frem, z < 0 bagud). `root` er bilens rum: +z frem, y op. Pladerne får nye UV'er (plate-uv.js) og
- * det delte plademateriale. Returnerer antallet af plader.
+ * node med det navn) eller `{ mounts: [{ x, y, z, width, height, yaw?, tilt? }] }` (en ny plade i bilens rum, der
+ * vender udad: z > 0 frem, z < 0 bagud). `yaw` drejer pladen om den lodrette akse og `tilt` hælder den, så toppen
+ * læner ind mod bilen (begge i grader), så den ligger fladt på en skæv plade i modellen. `root` er bilens rum: +z
+ * frem, y op. Pladerne får nye UV'er (plate-uv.js) og det delte plademateriale. Returnerer antallet af plader.
  */
 export function applyPlate(root, plate, materialFor = plateMaterial) {
   if (!plate) return 0;
@@ -119,7 +120,8 @@ export function applyPlate(root, plate, materialFor = plateMaterial) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(m.width, m.height));
       mesh.name = 'GamePlateMount';
       mesh.position.copy(parent.worldToLocal(root.localToWorld(new THREE.Vector3(m.x, m.y, m.z))));
-      if (m.z < 0) mesh.rotation.y = Math.PI;     // bagpladen vender bagud
+      const rad = THREE.MathUtils.degToRad;
+      mesh.rotation.set(-rad(m.tilt ?? 0), (m.z < 0 ? Math.PI : 0) + rad(m.yaw ?? 0), 0, 'YXZ');   // bagpladen vender bagud
       mesh.castShadow = mesh.receiveShadow = true;
       parent.add(mesh);
       targets.push(mesh);

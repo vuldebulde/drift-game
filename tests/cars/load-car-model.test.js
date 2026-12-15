@@ -397,6 +397,25 @@ describe('applyPlate', () => {
     expect(right).toBeCloseTo(0, 6);
   });
 
+  it('turns a mount by yaw and tilt (degrees) to lie flat on an angled plate in the model', () => {
+    const { root, body } = plated();
+    const n = applyPlate(root, { mounts: [
+      { x: 0.5, y: 0.32, z: 2.0, width: 0.25, height: 0.135, yaw: 15 },
+      { x: 0, y: 0.74, z: -2.25, width: 0.27, height: 0.13, tilt: 12 },
+    ] }, stub([]));
+    expect(n).toBe(2);
+    root.updateMatrixWorld(true);
+    const [front, rear] = body.children.filter(o => o.material === shared);
+    const deg = d => d * Math.PI / 180;
+    const facing = m => m.getWorldDirection(new THREE.Vector3()).toArray();
+    facing(front).forEach((v, i) => expect(v).toBeCloseTo([Math.sin(deg(15)), 0, Math.cos(deg(15))][i], 6));
+    facing(rear).forEach((v, i) => expect(v).toBeCloseTo([0, Math.sin(deg(12)), -Math.cos(deg(12))][i], 6));
+    expect(front.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(6))).toEqual([0.5, 0.32, 2]);
+    const [left, right] = uAtCarX(root, front);
+    expect(left).toBeCloseTo(0, 6);
+    expect(right).toBeCloseTo(1, 6);
+  });
+
   it('works in the car space: a model turned by yawOffset still reads right', () => {
     const { root, front } = plated({ yaw: Math.PI });
     applyPlate(root, { materials: ['LicensePlate'] }, stub([]));

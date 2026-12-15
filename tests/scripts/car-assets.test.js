@@ -15,6 +15,7 @@ const CARS = [
   { id: 'm3-e30', nodes: [], paint: 'BMW_E30_M3_PAINT' },
   { id: 'rx7-fc', nodes: ['text RedSuns', 'list'], paint: 'body', plate: 'numberplate' },
   { id: 'sc300', nodes: [], paint: 'Material.002' },
+  { id: 'm3-e36', nodes: ['Object_18'], paint: 'CarPaint' },
   { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
   { id: 's14', nodes: ['Object_40', 'Object_43'], paint: 'Material.003', plate: 'Material.020' },
 ];

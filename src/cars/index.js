@@ -7,6 +7,7 @@ import { NISSAN_180SX } from './180sx.js';
 import { M3_E30 } from './m3-e30.js';
 import { RX7_FC } from './rx7-fc.js';
 import { RX7_FD } from './rx7-fd.js';
+import { SC300 } from './sc300.js';
 import { S13 } from './s13.js';
 import { S14 } from './s14.js';
 
@@ -17,6 +18,7 @@ export const DRIVABLE = {
   [NISSAN_180SX.id]: NISSAN_180SX,
   [M3_E30.id]: M3_E30,
   [RX7_FC.id]: RX7_FC,
+  [SC300.id]: SC300,
   [S13.id]: S13,
   [S14.id]: S14,
   [RX7_FD.id]: RX7_FD,

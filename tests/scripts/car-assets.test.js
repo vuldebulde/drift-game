@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { NodeIO, ImageUtils } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
+import { DRIVABLE } from '../../src/cars/index.js';
 
 const LIMITS = { high: { triangles: 150000, texture: 2048 }, light: { triangles: 50000, texture: 1024 } };
 const CARS = [
@@ -11,6 +12,7 @@ const CARS = [
   { id: 'mx5-na', nodes: [], paint: 'Material.002' },
   { id: '180sx', nodes: [], paint: 'body_paint', plate: 'number_tex' },
   { id: 'm3-e30', nodes: [], paint: 'BMW_E30_M3_PAINT' },
+  { id: 'rx7-fc', nodes: ['text RedSuns', 'list'], paint: 'body', plate: 'numberplate' },
   { id: 's13', nodes: [], paint: 'CarPaint', plate: 'Plate' },
   { id: 's14', nodes: ['Object_40', 'Object_43'], paint: 'Material.003', plate: 'Material.020' },
 ];
@@ -53,6 +55,18 @@ describe.each(CARS)('$id', car => {
       for (const name of car.nodes) expect(s.nodes.has(name), name).toBe(true);
       expect(s.materials.has(car.paint), car.paint).toBe(true);
       if (car.plate) expect(s.materials.has(car.plate), car.plate).toBe(true);
+    });
+
+    it(`${variant}: has every material the car file names (paint, wheels, plate, glass, tweaks)`, async () => {
+      const def = DRIVABLE[car.id];
+      if (!def) return;
+      const m = def.model;
+      const named = [
+        m.paint?.material, m.wheelParts?.tire, m.wheelParts?.spin, m.wheelParts?.steer,
+        m.plate?.materials, m.glassMaterials, Object.keys(m.materialTweaks ?? {}),
+      ].flat(2).filter(Boolean);
+      const s = await stats(car.id, variant);
+      for (const name of named) expect(s.materials.has(name), name).toBe(true);
     });
   }
 });

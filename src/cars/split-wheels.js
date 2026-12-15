@@ -58,7 +58,8 @@ function subsetGeometry(geometry, triangles, vertexOf) {
 }
 
 /**
- * parts: { tire, spin: [...], steer: [...] } – materialenavne. `tire` giver hjulenes placering; dele i
+ * parts: { tire, spin: [...], steer: [...] } – materialenavne. `tire` (ét navn eller en liste, hvis dækkene har
+ * hver sit materiale) giver hjulenes placering; dele i
  * `spin` drejer med hjulet, dele i `steer` (bremsekaliberen) styrer kun. model.wheelNodes giver gruppernes
  * navne, model.nonRotatingSuffix kaliberens navn. root: bilens rod (+z frem, +x venstre, y op).
  */
@@ -69,11 +70,12 @@ export function splitWheelParts(root, parts, model) {
   const meshes = [];
   root.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) meshes.push(o); });
   const steerSet = new Set(parts.steer ?? []);
-  const wanted = new Set([parts.tire, ...(parts.spin ?? []), ...steerSet]);
+  const tireNames = [parts.tire].flat();
+  const wanted = new Set([...tireNames, ...(parts.spin ?? []), ...steerSet]);
 
   // 1. Dækkene: alle deres hjørner i rodens rum, delt i fire efter side og ende.
   const v = new THREE.Vector3();
-  const tireMeshes = meshes.filter(m => m.material.name === parts.tire);
+  const tireMeshes = meshes.filter(m => tireNames.includes(m.material.name));
   const all = new THREE.Box3();
   const points = [];
   for (const m of tireMeshes) {
@@ -93,7 +95,7 @@ export function splitWheelParts(root, parts, model) {
   }
   const missing = KEYS.filter(k => boxes[k].isEmpty());
   if (missing.length) {
-    throw new Error(`Fandt ikke fire dæk med materialet "${parts.tire}" (mangler: ${missing.join(', ')})`);
+    throw new Error(`Fandt ikke fire dæk med materialet "${tireNames.join('", "')}" (mangler: ${missing.join(', ')})`);
   }
 
   // 2. Én gruppe pr. hjul, med origo i navet (dækkets midte).

@@ -6,10 +6,10 @@
 // (public/assets/cars/<id>/<id>-high.glb og -light.glb) committes. Nodenavne, materialer og
 // placeringer bevares, så bilens definition (hjul, kalibre, lak) passer til begge udgaver.
 //
-// Trin: dedup og prune → weld (så trekanterne hænger sammen) → slankning pr. mesh efter planRatios
+// Trin: dedup (ikke materialer) og prune → weld (så trekanterne hænger sammen) → slankning pr. mesh efter planRatios
 // (meshoptimizer; fejlgrænsen hæves trinvis, til budgettet holder) → teksturer som WebP, skaleret ned
 // (sharp) → Draco-geometri.
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, weld, simplifyPrimitive, textureCompress, draco } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -57,7 +57,10 @@ function simplifyAll(doc, ratios, error) {
 async function makeVariant(io, cfg, name, variant) {
   const read = async () => {
     const doc = await io.read(cfg.src);
-    await doc.transform(dedup(), prune({ keepLeaves: true, keepAttributes: false }), weld());
+    // Materialerne slås ikke sammen: bilens fil peger på dem ved navn (lak, hjul, plade), og to ens sorte
+    // materialer (fx dæk og viskergummi) ville ellers blive til ét med det ene navn.
+    const shared = [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE];
+    await doc.transform(dedup({ propertyTypes: shared }), prune({ keepLeaves: true, keepAttributes: false }), weld());
     return doc;
   };
 

@@ -27,6 +27,7 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 | `mx5-na/` | "Mazda Miata MX-5 NA" af Lexyc16 – https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041 | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `180sx/` | "Nissan 180SX 1989 [Updated]" af Lexyc16 – https://sketchfab.com/3d-models/nissan-180sx-1989-updated-562b13e0e8ff40ecb39202b57811b5ef | CC BY-NC 4.0 – https://creativecommons.org/licenses/by-nc/4.0/ |
 | `m3-e30/` | "[FREE] BMW M3 E30" af Martin Trafas – https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422 | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
+| `rx7-fc/` | "Mazda RX-7 FC3S ('Akagi's White Comet') [remake]" af Myedsu – https://sketchfab.com/3d-models/mazda-rx-7-fc3s-akagis-white-comet-remake-de2dd3c49fc8467aa8af0ec934a40c15 | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `s13/` | "1992 Nissan Silvia S13" af bagged_ls – https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 | `s14/` | "Nissan 200SX Silvia S14" af Lexyc16 – https://sketchfab.com/3d-models/nissan-200sx-silvia-s14-f2a917a924734a89a020e7f970e55e7c | CC BY 4.0 – https://creativecommons.org/licenses/by/4.0/ |
 

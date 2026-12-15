@@ -5,6 +5,7 @@ import { SUPRA_A80 } from './supra-a80.js';
 import { MX5_NA } from './mx5-na.js';
 import { NISSAN_180SX } from './180sx.js';
 import { M3_E30 } from './m3-e30.js';
+import { RX7_FC } from './rx7-fc.js';
 import { S13 } from './s13.js';
 import { S14 } from './s14.js';
 
@@ -14,6 +15,7 @@ export const DRIVABLE = {
   [MX5_NA.id]: MX5_NA,
   [NISSAN_180SX.id]: NISSAN_180SX,
   [M3_E30.id]: M3_E30,
+  [RX7_FC.id]: RX7_FC,
   [S13.id]: S13,
   [S14.id]: S14,
   [SUPRA_A80.id]: SUPRA_A80,

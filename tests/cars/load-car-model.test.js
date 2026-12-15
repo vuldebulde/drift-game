@@ -309,6 +309,16 @@ describe('createPaintSwitcher', () => {
     const { root } = paintedCar();
     expect(() => createPaintSwitcher(root, PAINT).set('Pink')).toThrow(/Pink/);
   });
+
+  it('can paint several materials (a spoiler and mirrors painted apart from the body)', () => {
+    const { root, paint, tyre } = paintedCar();
+    const spoiler = new THREE.MeshStandardMaterial({ name: 'spoiler_paint', color: 0xff0000 });
+    root.add(mesh('Spoiler', spoiler));
+    createPaintSwitcher(root, { ...PAINT, material: ['carpaint', 'spoiler_paint'] }).set('Black');
+    expect(paint.color.getHex()).toBe(0x0a0a0c);
+    expect(spoiler.color.getHex()).toBe(0x0a0a0c);
+    expect(tyre.material.color.getHex()).toBe(0x111111);
+  });
 });
 
 describe('applyPlate', () => {

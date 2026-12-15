@@ -205,10 +205,11 @@ export function seatOnTires(root, wheels) {
  * Alle flader med materialet `paint.material` males om. Returnerer { names, set(name) }.
  */
 export function createPaintSwitcher(root, paint) {
+  const names = new Set([paint.material].flat());    // ét lak-materiale eller flere (spoiler, spejle …)
   const materials = new Set();
   root.traverse(o => {
     if (!o.isMesh) return;
-    for (const m of [o.material].flat()) if (m?.name === paint.material) materials.add(m);
+    for (const m of [o.material].flat()) if (names.has(m?.name)) materials.add(m);
   });
   return {
     names: paint.colors.map(c => c.name),

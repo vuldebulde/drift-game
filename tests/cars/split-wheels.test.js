@@ -115,6 +115,24 @@ describe('splitWheelParts', () => {
     expect(rimPart).toBeDefined();
   });
 
+  it('accepts several tyre materials (a model whose front tyres each have their own)', () => {
+    const root = new THREE.Group();
+    const add = (matName, geos) => root.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name: matName })));
+    const [fl, fr, rl, rr] = fourOf(tire);
+    add('tire.l', [fl]);
+    add('tire.r', [fr]);
+    add('tire.back', [rl, rr]);
+    add('rim', fourOf(rim, [0.1, 0, 0]));
+    root.updateMatrixWorld(true);
+    const parts = { tire: ['tire.l', 'tire.r', 'tire.back'], spin: ['tire.l', 'tire.r', 'tire.back', 'rim'], steer: [] };
+    splitWheelParts(root, parts, MODEL);
+    for (const [key, hub] of Object.entries(HUBS)) {
+      const group = root.getObjectByName(MODEL.wheelNodes[key]);
+      near(group.getWorldPosition(new THREE.Vector3()), hub);
+      expect(group.children.length).toBe(2);       // dækket og fælgen
+    }
+  });
+
   it('explains what is missing when the model does not have four tyres', () => {
     const { root, tires } = objCar();
     tires.material.name = 'not-rubber';

@@ -40,8 +40,9 @@ export const M3_E36 = {
     },
     plate: {                       // modellens plader deler materiale med BMW-logoerne: spillets plader ligger ovenpå
       mounts: [
-        { x: 0.522, y: 0.321, z: 1.991, width: 0.25, height: 0.135, yaw: 15 },   // forskudt og drejet i kofangeren
-        { x: -0.005, y: 0.736, z: -2.244, width: 0.27, height: 0.13, tilt: 12 },
+        // målt på modellens egne plader (tests/cars/plate-cover.test.js): dækker dem helt og ligger lige foran
+        { x: 0.546, y: 0.322, z: 1.983, width: 0.28, height: 0.15, yaw: 15.8, tilt: 5.1 },   // forskudt og drejet i kofangeren
+        { x: -0.005, y: 0.738, z: -2.249, width: 0.27, height: 0.13, tilt: 12.2 },
       ],
     },
     glassMaterials: ['Windows'],

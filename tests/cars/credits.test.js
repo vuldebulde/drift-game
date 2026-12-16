@@ -13,4 +13,11 @@ describe('CREDITS.md', () => {
     expect(row).toContain(author);
     expect(row).toContain(licence);
   });
+
+  // CC BY kræver også, at man siger, hvad man har ændret: én punktlinje pr. bil under "Ændringer pr. bil".
+  it.each(Object.values(DRIVABLE))('says what the game changes in $name', def => {
+    const section = credits.split('### Ændringer pr. bil')[1]?.split('\n## ')[0] ?? '';
+    const line = section.split('\n').find(l => l.startsWith(`- \`${def.id}/\``));
+    expect(line, `no change line for ${def.id}/`).toBeDefined();
+  });
 });

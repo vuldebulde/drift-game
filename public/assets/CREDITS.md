@@ -41,20 +41,39 @@ Alle filer i `public/assets/` er brugt under en fri licens. Nye filer skrives p�
 glasset er erstattet med et tonet glas uden transmission, og forhjulene er rettet ud.
 Logoet er ikke omfattet af CC BY-licensen og vises aldrig i spillet; filen ligger her kun, fordi modelfilen henviser til den.
 
-Bilfilerne (AE86 og Supra) er lavet af de originale Sketchfab-filer med `scripts/cars/make.mjs` i to udgaver,
-High og Light: geometrien er pakket med Draco, teksturerne er gjort mindre og gemt som WebP, og i AE86'en er
-antallet af trekanter skåret ned (High ca. 150.000, Light ca. 50.000). AE86'en skaleres desuden til den rigtige
-bils akselafstand (2,40 m), og dens lygteglas vises uden transmission.
+Bilfilerne er lavet af de originale Sketchfab-filer med `scripts/cars/make.mjs` i to udgaver, High og Light:
+geometrien er pakket med Draco, teksturerne er gjort mindre og gemt som WebP, og antallet af trekanter er skåret
+ned, hvor det var nødvendigt (High højst 150.000, Light højst 50.000). Når spillet indlæser en bil, skaleres den
+til den rigtige bils akselafstand, hjulene gøres drejelige, og lakken kan farves om i garagen. "Tonet glas" betyder,
+at modellens rudemateriale er skiftet ud med et mørkt glas uden transmission.
 
-Supra-modellen: ud over scriptet sker ændringerne, når spillet indlæser den: skaleret til den
-rigtige bils akselafstand (2,55 m), hjulene delt op i fire (de er slået sammen i filen), en løs flade under
-bilen skjult, lakken farvet om og glasset erstattet med tonet glas. Bilmærket (Toyota/Supra) og dækmærket, der
-står præget i dæksidens normal map (Pirelli P Zero), er varemærker og ikke omfattet af licensen – brugt i et
-gratis fanspil, der deles med venner og ikke tjener penge. Baglygte-teksturen er et skærmbillede af en farvepalet med et logo i hjørnet; den del af
-billedet bruges ikke af modellen.
+Nummerpladerne: spillet tegner spillerens egen tekst på bilernes plader. Har modellen en plade med sit eget
+materiale, tegnes det materiale om, så bilens originale pladetekst ikke vises; ellers sætter spillet en ny plade på.
 
-Nummerpladerne: på alle de kørbare biler viser modellens egen nummerplade spillerens egen tekst (spillet
-tegner den og lægger nye UV'er på pladen, når bilen hentes). Bilernes originale pladetekster vises ikke.
+### Ændringer pr. bil
+
+- `ae86-trueno/`: modellens egen plade bagpå viser spillerens tekst; lygteglassene vises uden transmission.
+- `supra-a80/`: hjulene er delt op i fire (de er slået sammen i filen), en løs flade under bilen er skjult,
+  modellens egne plader viser spillerens tekst, og ruderne er tonet glas. Bilmærket (Toyota/Supra) og dækmærket,
+  der står præget i dæksidens normal map (Pirelli P Zero), er varemærker og ikke omfattet af licensen – brugt i et
+  gratis fanspil, der deles med venner og ikke tjener penge. Baglygte-teksturen er et skærmbillede af en farvepalet
+  med et logo i hjørnet; den del af billedet bruges ikke af modellen.
+- `mx5-na/`: ingen plader i modellen, så spillet sætter nye på; ruderne er tonet glas.
+- `180sx/`: modellens egne plader viser spillerens tekst.
+- `m3-e30/`: nye plader sat på; lygteglassene er gjort mere gennemsigtige og ikke-metalliske, og baglygternes
+  reflektor lyser svagere.
+- `rx7-fc/`: modellens egne plader viser spillerens tekst; teksten på siderne og klistermærket bag (fra en
+  tegneserie) er skjult, og ruderne er tonet glas.
+- `sc300/`: nye plader sat på; ruderne (i modellen et hvidt spejl) er tonet glas.
+- `m3-e36/`: modellens plader deler materiale med BMW-logoerne og kan ikke tegnes om, så spillet lægger nye plader
+  ovenpå, der dækker dem helt; jordpladen under bilen er skjult, og ruderne er tonet glas.
+- `s13/`: modellens egne plader viser spillerens tekst; ruderne (i modellen en grå flade) er tonet glas.
+- `s14/`: modellens egne plader viser spillerens tekst, pladernes 3D-bogstaver er skjult, og ruderne er tonet glas.
+- `chaser-jzx100/`: nye plader sat på; ruderne er tonet glas.
+- `rx7-fd/`: nye plader sat på.
+- `skyline-r34/`: nye plader sat på; ruderne er tonet glas, og baglygterne tegnes kun forfra.
+- `mustang-gt500/`: nye plader sat på; ruderne er tonet glas, hjulene findes ud fra dækkene, og Light-udgaven er
+  forenklet hårdere (med forskærmene beskyttet) for at nå under 50.000 trekanter.
 
 ## Lyd – `sounds/`
 

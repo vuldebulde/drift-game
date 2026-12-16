@@ -218,6 +218,8 @@ export function createGarageView(root, callbacks) {
 
   root.ownerDocument.addEventListener('keydown', e => {
     if (screen.hidden || !screen.isConnected || !model || e.target === plateField) return;
+    // A held Enter/Escape from the plate field keeps repeating after blur() — never let it drive, buy or leave.
+    if (e.repeat && (e.key === 'Enter' || e.key === 'Escape')) return;
     if (pending) {
       if (e.key === 'Escape') answer(false);
       return;

@@ -221,6 +221,36 @@ describe('the plate field', () => {
     expect(view.isOpen).toBe(true);
   });
 
+  const held = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, repeat: true, bubbles: true, cancelable: true }));
+
+  it('a held Enter after saving the plate does not drive the owned car', () => {
+    showPlate('DRIFT');
+    type('ab-12');
+    key('Enter');
+    held('Enter');
+    held('Enter');
+    expect(calls).toEqual([['plate', 'AB-12']]);
+  });
+
+  it('a held Enter after saving the plate neither opens nor confirms a purchase', () => {
+    save.money = 10_000_000;
+    showPlate('DRIFT', 'supra-a80');
+    type('ab-12');
+    key('Enter');
+    held('Enter');
+    held('Enter');
+    expect(calls).toEqual([['plate', 'AB-12']]);
+    expect(byText('Buy')).toBeUndefined();
+  });
+
+  it('a held Escape after undoing the plate stays in the garage', () => {
+    showPlate('VULD3');
+    type('xyz');
+    key('Escape');
+    held('Escape');
+    expect(calls).toEqual([]);
+  });
+
   it('arrow keys move the text cursor, not the car', () => {
     showPlate('DRIFT');
     type('abc');

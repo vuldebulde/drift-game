@@ -7,7 +7,7 @@
  */
 
 export const ASSIST_LEVELS = {
-  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 } },
+  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 }, tractionControl: true },
   medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity, weakCarHelp: null },
   low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity, weakCarHelp: null },
   off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity, weakCarHelp: null },
@@ -34,6 +34,17 @@ const LIFT_THROTTLE = 0.2;
 // tidligere (weakCarHelp.powerCutDeg), ellers finder en hjulpet bil en ligevægt lige under 50° og
 // drifter af sig selv, så længe man holder gassen.
 const HELP_FROM_DEG = 5;
+// Antispin (kun High): kører bilen næsten lige, og spilleren hverken styrer eller trækker håndbremsen, holdes
+// baghjulenes spin nede, så kraften går i vejen. Ellers fandt en stærk bil (Mustangen) en løkke: gassen kom
+// tilbage efter gas-afbrydelsen, hjulene spandt op i 1. gear, bilen kastede sig sidelæns, og gassen blev taget
+// igen – 30 km/t med fuld gas. Gassen skæres hurtigt og gives langsomt tilbage; efter en gas-afbrydelse
+// starter den fra afbrydelsens niveau i stedet for at springe til fuld gas.
+const TC_SLIP = 0.2;              // baghjulenes slipRatio, hvor antispinnen begynder at tage gas
+const TC_DOWN = 6;                // pr. sekund
+const TC_UP = 1;                  // pr. sekund
+const TC_MAX_DEG = 5;             // over denne glidevinkel kan det være en drift: ingen antispin
+const TC_MAX_YAW = 0.35;          // rad/s – drejer bilen hurtigere, er et drift på vej: ingen antispin
+const TC_STEER = 0.2;             // styrer spilleren mere end dette, vil han dreje eller drifte: ingen antispin
 const G = 9.81;
 const ratios = new WeakMap();
 
@@ -69,9 +80,10 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * car: bilens fysik (fx CAR_CONCEPT.physics). Geometrien ({ frontAxleToCg, wheelbase }) bruges til modstyringen,
  * motor, gearkasse og dæk til hjælpen til svage biler (se powerRatio).
  * powerCut: forrige trins `powerCut` (gas-afbrydelsen husker sin tilstand). Ganges throttleFactor på gassen.
+ * traction: forrige trins `traction` (antispinnens gasniveau, 1 = fuld gas).
  */
 export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSteerRad,
-  initiationTimer = 0, dt = 1 / 120, car = { frontAxleToCg: 0, wheelbase: 0 }, powerCut = false) {
+  initiationTimer = 0, dt = 1 / 120, car = { frontAxleToCg: 0, wheelbase: 0 }, powerCut = false, traction = 1) {
   const a = ASSIST_LEVELS[level] ?? ASSIST_LEVELS.off;
   const moving = state.speed > MIN_SPEED;
   const betaDeg = moving ? state.driftAngle : 0;
@@ -119,7 +131,16 @@ export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSt
   } else if (slide > cutDeg && throttle > 0.5) {
     cut = true;
   }
-  const throttleFactor = cut ? POWER_CUT_FACTOR : 1;
+  let tc = 1;
+  if (cut) tc = POWER_CUT_FACTOR;
+  else if (a.tractionControl) {
+    const spin = Math.max(state.wheels?.[2]?.slipRatio ?? 0, state.wheels?.[3]?.slipRatio ?? 0);
+    const watching = moving && slide < TC_MAX_DEG && Math.abs(state.yawRate) < TC_MAX_YAW
+      && Math.abs(rawSteer) < TC_STEER && handbrake < 0.5 && timer <= 0;
+    // Uden for antispinnens område gives gassen også kun gradvist tilbage, så den aldrig springer til fuld gas.
+    tc = clamp(traction + (watching && spin > TC_SLIP ? -TC_DOWN : TC_UP) * dt, POWER_CUT_FACTOR, 1);
+  }
+  const throttleFactor = tc;
 
-  return { steerAngle, yawAssistTorque, rearGripFactor, initiationTimer: timer, powerCut: cut, throttleFactor };
+  return { steerAngle, yawAssistTorque, rearGripFactor, initiationTimer: timer, powerCut: cut, throttleFactor, traction: tc };
 }

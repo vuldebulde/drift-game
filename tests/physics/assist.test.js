@@ -5,6 +5,7 @@ import { CAR_CONCEPT } from '../../src/cars/car-concept.js';
 import { DRIVABLE } from '../../src/cars/index.js';
 import { AE86_TRUENO } from '../../src/cars/ae86-trueno.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
+import { speedSteerFactor } from '../../src/input/input.js';
 
 const P = CAR_CONCEPT.physics;
 const MAX = P.steering.maxAngleDeg * Math.PI / 180;
@@ -195,7 +196,7 @@ describe.each([
   function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
     const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
     v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
-    let timer = 0, cut = false, max = 0, run = 0, longest = 0;
+    let timer = 0, cut = false, traction = 1, max = 0, run = 0, longest = 0;
     const samples = [];
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       const t = i * DT;
@@ -203,9 +204,10 @@ describe.each([
       const angle = Math.abs(v.state.driftAngle);
       const raw = t < 0.6 ? 0.6 : 0, handbrake = entry ? 1 : 0;
       const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
-      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, car, cut);
+      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, car, cut, traction);
       timer = a.initiationTimer;
       cut = a.powerCut;
+      traction = a.traction;
       v.step(DT, controls({
         steerAngle: a.steerAngle, throttle: throttle * a.throttleFactor, handbrake,
         yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
@@ -233,6 +235,25 @@ describe.each([
   it('high: easing off the throttle keeps the drift going for 30 s', () => {
     const { longest } = handbrakeDrift('high', { seconds: 31, gas: 'ease' });
     expect(longest).toBeGreaterThan(29);
+  });
+
+  // Fuld gas fra stilstand, et sving (3–5 s) og så ligeud, som i spillet. Før: Mustangen fandt en løkke af
+  // hjulspin i 1. gear → gas-afbrydelse → op ad igen og kørte 30 km/t i resten af tiden.
+  it('high: full throttle after a corner gets the car going, it is not stuck spinning in 1st gear', () => {
+    const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
+    let timer = 0, cut = false, traction = 1;
+    for (let i = 0; i < 20 / DT; i++) {
+      const raw = i * DT > 3 && i * DT < 5 ? 0.6 : 0;
+      const a = computeAssist(v.state, raw * speedSteerFactor(v.state.speed), 1, 0, 'high', car.steering.maxAngleDeg * Math.PI / 180, timer, DT, car, cut, traction);
+      timer = a.initiationTimer;
+      cut = a.powerCut;
+      traction = a.traction;
+      v.step(DT, controls({
+        steerAngle: a.steerAngle, throttle: a.throttleFactor,
+        yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
+      }), () => 0);
+    }
+    expect(v.state.speed * 3.6).toBeGreaterThan(100);
   });
 
   it('off: the same input spins or straightens instead of holding', () => {

@@ -10,7 +10,7 @@ function fakeStorage(initial = {}) {
     setItem: (k, v) => { data[k] = String(v); },
   };
 }
-const SETTINGS = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true };
+const SETTINGS = { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, camera: 'near' };
 const DEFAULTS = {
   version: 2, money: START_MONEY, totalPoints: 0,
   ownedCars: ['ae86-trueno'], selectedCar: 'ae86-trueno', cars: {}, admin: false, plate: 'DRIFT',
@@ -56,11 +56,17 @@ describe('loadSave', () => {
     expect(loadSave(stored({ ...raw, money: 0 })).money).toBe(0);      // alt brugt i garagen er ikke en fejl
   });
 
+  it('keeps the chosen camera, and an unknown one becomes near', () => {
+    const raw = { ...DEFAULTS, settings: { ...SETTINGS, camera: 'bumper' } };
+    expect(loadSave(stored(raw)).settings.camera).toBe('bumper');
+    expect(loadSave(stored({ ...raw, settings: { ...SETTINGS, camera: 'chase' } })).settings.camera).toBe('near');
+  });
+
   it('upgrades a v1 save: keeps points and settings, owns and selects only the AE86', () => {
     const save = loadSave(stored(V1));
     expect(save.version).toBe(2);
     expect(save.totalPoints).toBe(32100);
-    expect(save.settings).toEqual({ assist: 'medium', gearbox: 'manual', quality: 'low', carDetail: 'light', time: 'night', wet: true, sound: false });
+    expect(save.settings).toEqual({ assist: 'medium', gearbox: 'manual', quality: 'low', carDetail: 'light', time: 'night', wet: true, sound: false, camera: 'near' });
     expect(save.ownedCars).toEqual(['ae86-trueno']);
     expect(save.selectedCar).toBe('ae86-trueno');
     expect(save.admin).toBe(false);
@@ -145,7 +151,7 @@ describe('saveGame', () => {
     const data = {
       version: 2, money: 8421, totalPoints: 84210,
       ownedCars: ['ae86-trueno', 'supra-a80'], selectedCar: 'supra-a80', cars: { 'supra-a80': { paint: 'Pearly Swirly' } }, admin: true, plate: 'AE86 GO',
-      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false },
+      settings: { assist: 'low', gearbox: 'manual', quality: 'fast', carDetail: 'light', time: 'day', wet: true, sound: false, camera: 'far' },
     };
     expect(saveGame(data, s)).toBe(true);
     expect(loadSave(s)).toEqual(data);

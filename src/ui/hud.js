@@ -142,7 +142,7 @@ export function createHud(root, { now = () => performance.now() } = {}) {
      * En besked øverst, der forsvinder efter 6 s – til fejl, man kan leve med (fx en bil, der ikke kunne
      * hentes på skolens wifi). En ny besked erstatter den gamle. Ses også, når HUD'en er skjult.
      */
-    showNotice(message) {
+    showNotice(message, ms = NOTICE_MS) {
       if (!notice) {
         notice = el('div', 'notice', 'notice', root);
         notice.setAttribute('role', 'status');
@@ -150,7 +150,7 @@ export function createHud(root, { now = () => performance.now() } = {}) {
       notice.textContent = message;
       notice.hidden = false;
       clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => { notice.hidden = true; }, NOTICE_MS);
+      noticeTimer = setTimeout(() => { notice.hidden = true; }, ms);
     },
 
     /** Viser et problem, spilleren selv skal gøre noget ved (fx genindlæse siden). Erstatter en tidligere besked. */

@@ -20,13 +20,14 @@ const CHOICES = {
   quality: ['auto', 'ultra', 'high', 'normal', 'fast', 'low'],
   carDetail: ['auto', 'high', 'light'],   // bilens udgave (High eller Light); Auto følger grafikniveauet
   time: ['day', 'sunset', 'night', 'studio'],
+  camera: ['near', 'far', 'hood', 'bumper'],   // samme rækkefølge som CAMERA_MODES (camera-rig.js)
 };
 
 export function defaultSave() {
   return {
     version: 2, money: START_MONEY, totalPoints: 0,
     ownedCars: [STARTER_CAR], selectedCar: STARTER_CAR, cars: {}, admin: false, plate: DEFAULT_PLATE,
-    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true },
+    settings: { assist: 'high', gearbox: 'auto', quality: 'auto', carDetail: 'auto', time: 'sunset', wet: false, sound: true, camera: 'near' },
   };
 }
 

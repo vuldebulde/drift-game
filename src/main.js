@@ -18,7 +18,7 @@ import { createVehicle } from './physics/vehicle.js';
 import { createFixedStepper } from './physics/fixed-step.js';
 import { computeAssist } from './physics/assist.js';
 import { createInput, speedSteerFactor } from './input/input.js';
-import { createCameraRig } from './game/camera-rig.js';
+import { createCameraRig, nextCameraMode, CAMERA_NAMES } from './game/camera-rig.js';
 import { createScorer, BANK_AFTER } from './game/scoring.js';
 import { createDriveSession } from './game/drive-session.js';
 import { loadSave, saveGame, STARTER_CAR } from './game/save.js';
@@ -178,6 +178,7 @@ const input = createInput(window, { steerRate: P.steering.keyboardRate, centerRa
 input.setActive(false);                  // spillet starter i menuen: tasterne tilhører menuerne
 let inputPending = false;                // slås til i første kørselsbillede (se freestyle.enter)
 const rig = createCameraRig(gfx.camera);
+rig.mode = save.settings.camera;         // det kamera, spilleren valgte sidst
 const tireFx = createTireFx(gfx.scene, P, { camera: gfx.camera, ambient: environment.ambient, overlay: gfx.overlay });
 excludeFromAO(gfx.gtao, tireFx.meshes);   // sporene må ikke kaste AO-skygger (røgen er i overlay-laget, AO ser den ikke)
 const prev = copyPose(vehicle.state, createPose());
@@ -433,6 +434,7 @@ const screens = createScreens({
       resetCar();
       input.setSteerRates(P.steering.keyboardRate, P.steering.centerRate);
       tireFx.setCar(P);
+      rig.setCar(P.collision);
       audio.setEngineSound(def.engineSound ?? null);
       ctl.autoGear = save.settings.gearbox !== 'manual';
       session.begin();
@@ -474,20 +476,29 @@ function startFreestyle() {
   }, err => carFailed(target, err));
 }
 
-// Drejeskiven: træk i bilen med musen eller touchpad'en (kun i menuerne; under kørsel er det kameraet).
+// Træk med musen eller touchpad'en: i menuerne drejer det bilen på drejeskiven, under kørsel kigger
+// kameraet rundt (og glider tilbage, når man slipper).
 const canvas = gfx.renderer.domElement;
 let dragX = null;
+let lookFrom = null;
 canvas.addEventListener('pointerdown', e => {
-  if (isDriving()) return;
-  dragX = e.clientX;
   canvas.setPointerCapture?.(e.pointerId);
+  if (isDriving()) { lookFrom = { x: e.clientX, y: e.clientY }; return; }
+  dragX = e.clientX;
 });
 canvas.addEventListener('pointermove', e => {
+  if (lookFrom) {
+    rig.look(e.clientX - lookFrom.x, e.clientY - lookFrom.y);
+    lookFrom.x = e.clientX;
+    lookFrom.y = e.clientY;
+    return;
+  }
   if (dragX === null) return;
   turntable.drag(e.clientX - dragX);
   dragX = e.clientX;
 });
 const endDrag = () => {
+  if (lookFrom) { lookFrom = null; rig.releaseLook(); }
   if (dragX === null) return;
   dragX = null;
   turntable.release();
@@ -511,7 +522,12 @@ function drive(frameDt) {
   if (!placed || paused) return paused;
 
   if (c.reset) resetCar();
-  if (c.cameraToggle) { rig.mode = rig.mode === 'chase' ? 'hood' : 'chase'; rig.snap(); }
+  if (c.cameraToggle) {
+    rig.mode = save.settings.camera = nextCameraMode(rig.mode);
+    persist();
+    rig.snap();
+    hudView.showNotice(`Camera: ${CAMERA_NAMES[rig.mode]}`, 1500);
+  }
 
   let first = true;
   const alpha = stepper.advance(frameDt, dt => {

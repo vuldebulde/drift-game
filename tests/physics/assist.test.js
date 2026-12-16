@@ -196,7 +196,7 @@ describe.each([
   function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
     const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
     v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
-    let timer = 0, cut = false, traction = 1, max = 0, run = 0, longest = 0;
+    let timer = 0, cut = false, traction = 1, max = 0, run = 0, longest = 0, gap = 0;
     const samples = [];
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       const t = i * DT;
@@ -214,8 +214,10 @@ describe.each([
       }), () => 0);
       max = Math.max(max, angle);
       if (t > 1.4 && t < 4.4) samples.push(angle);
+      // Som pointsystemet (LONG_DRIFT_BREAK): et dyk på under 0,5 s afbryder ikke en lang drift.
       const drifting = t > 1 && angle >= 10 && angle <= 110 && v.state.speed * 3.6 > 20;
-      run = drifting ? run + DT : 0;
+      gap = drifting ? 0 : gap + DT;
+      run = drifting || (run > 0 && gap < 0.5) ? run + DT : 0;
       longest = Math.max(longest, run);
     }
     return { max, samples, longest, last: Math.abs(v.state.driftAngle) };

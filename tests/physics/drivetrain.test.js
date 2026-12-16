@@ -58,6 +58,22 @@ describe('createDrivetrain', () => {
     expect(d.gear).toBe(2);
   });
 
+  it('stays in 2nd in a slow drift where the spinning wheels keep the revs up, but downshifts when slowing down', () => {
+    const downRpm = P.gearbox.autoDownRpmFrac * P.engine.redlineRpm;
+    const road = 0.8 * downRpm / RPM / overall(2);        // farten over vejen er lav nok til 1. gear
+    const drift = createDrivetrain(P);
+    drift.gear = 2;
+    drift.rpm = 5500;
+    drift.update(DT, { throttle: 1, wheelOmegaDriven: 5500 / RPM / overall(2), groundOmega: road, auto: true });
+    expect(drift.gear).toBe(2);
+
+    const slowing = createDrivetrain(P);
+    slowing.gear = 2;
+    slowing.rpm = 0.8 * downRpm;
+    slowing.update(DT, { throttle: 0, wheelOmegaDriven: road, groundOmega: road, auto: true });
+    expect(slowing.gear).toBe(1);
+  });
+
   it('clutch kick: revs rise with the pedal down, and dumping it gives the wheels > 2× steady torque', () => {
     const wheel = 1500 / RPM / overall(2);                 // wheels at 1500 rpm in 2nd gear
     const held = { wheelOmegaDriven: wheel, drivenInertia: Infinity };
@@ -87,6 +103,49 @@ describe('createDrivetrain', () => {
     expect(d.rpm).toBeLessThan(1.2 * P.engine.idleRpm);
   });
 
+  it('at full throttle gives the whole torque curve: the curve is already measured after friction', () => {
+    const d = createDrivetrain(P);
+    d.gear = 3;
+    const wheel = 4000 / RPM / overall(3);
+    d.rpm = 4000;
+    let torque = 0;
+    for (let i = 0; i < 480; i++) {
+      torque = d.update(DT, { throttle: 1, wheelOmegaDriven: wheel, drivenInertia: Infinity }).driveTorque;
+    }
+    const full = engineTorque(4000, 1, P.engine) * overall(3) * P.gearbox.efficiency;
+    expect(torque).toBeCloseTo(full, 0);
+  });
+
+  it('still brakes with the engine at zero throttle', () => {
+    const d = createDrivetrain(P);
+    d.gear = 3;
+    const wheel = 4000 / RPM / overall(3);
+    d.rpm = 4000;
+    let torque = 0;
+    for (let i = 0; i < 480; i++) {
+      torque = d.update(DT, { throttle: 0, wheelOmegaDriven: wheel, drivenInertia: Infinity }).driveTorque;
+    }
+    expect(torque).toBeLessThan(-0.5 * P.engine.frictionTorque * overall(3));
+  });
+
+  it('launches at full throttle like a driver: the engine holds about half the redline while the clutch slips', () => {
+    const d = createDrivetrain(P);
+    d.gear = 1;
+    let rpm = 0;
+    for (let i = 0; i < 480; i++) { d.update(DT, { throttle: 1, wheelOmegaDriven: 0, drivenInertia: Infinity }); rpm = d.rpm; }
+    expect(rpm).toBeGreaterThan(0.4 * P.engine.redlineRpm);
+    expect(rpm).toBeLessThan(0.65 * P.engine.redlineRpm);
+  });
+
+  it('pulls away gently on a little throttle, without revving up', () => {
+    const d = createDrivetrain(P);
+    d.gear = 1;
+    let out = null;
+    for (let i = 0; i < 480; i++) out = d.update(DT, { throttle: 0.25, wheelOmegaDriven: 0, drivenInertia: Infinity });
+    expect(d.rpm).toBeLessThan(0.3 * P.engine.redlineRpm);
+    expect(out.driveTorque).toBeGreaterThan(0);
+  });
+
   it('rev-matches on a shift, so a downshift does not jerk the rear wheels', () => {
     const d = createDrivetrain(P);
     d.gear = 4;
@@ -104,8 +163,8 @@ describe('createDrivetrain', () => {
   it('drives backwards in reverse', () => {
     const d = createDrivetrain(P);
     d.gear = -1;
-    d.rpm = 3000;
-    const { driveTorque } = d.update(DT, { throttle: 1, wheelOmegaDriven: 0, drivenInertia: Infinity });
+    let driveTorque = 0;     // koblingen griber, når motoren er oppe i omdrejninger (som en igangsætning)
+    for (let i = 0; i < 120; i++) ({ driveTorque } = d.update(DT, { throttle: 1, wheelOmegaDriven: 0, drivenInertia: Infinity }));
     expect(driveTorque).toBeLessThan(0);
   });
 });

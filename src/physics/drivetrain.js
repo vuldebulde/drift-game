@@ -2,7 +2,12 @@
 // "clutch-kicke": træde koblingen ned, give fuld gas og slippe – svinghjulets fart giver et ryk i baghjulene.
 
 const RPM = 60 / (2 * Math.PI);            // rad/s → omdrejninger pr. minut
-const LAUNCH_RPM_RANGE = 2500;             // automatisk igangsætning: koblingen griber over 2500 rpm
+// Automatisk igangsætning som en rigtig kører: jo mere gas, jo højere omdrejninger før koblingen griber.
+// Fuld gas: koblingen begynder at gribe ved 45 % af redline og griber helt 1000 rpm højere, så motoren
+// holder ca. halvdelen af redline, mens koblingen slipper. Før (2026-12-16) greb den fra tomgang over
+// 2500 rpm, så motoren hang ved ca. 1700 rpm, og små biler krøb det første sekund.
+const LAUNCH_RPM_FRAC = 0.45;
+const LAUNCH_BITE_RPM = 1000;
 const AUTO_CLUTCH_SPEED = 2.5;             // m/s – under dette i 1. gear/bak styrer spillet koblingen
 
 /** Motorens moment (Nm) ved givne omdrejninger og gas. 0 uden gas (friktion trækkes fra i drivlinjen). */
@@ -73,7 +78,9 @@ export function createDrivetrain(def) {
         const rpm = d.omega * RPM;
         if (rpm > gearbox.autoUpRpmFrac * engine.redlineRpm && d.gear < topGear
           && road * ratioOf(d.gear + 1) * RPM > 1.1 * downRpm) d.shift(d.gear + 1, wheel);
-        else if (road * ratioOf(d.gear) * RPM < downRpm && d.gear > 1
+        // Ned kun når også motoren er lavt oppe: i en drift er farten over vejen lav, men baghjulene spinner
+        // og holder motoren oppe – der skiftede den ned i 1. gear og ramte straks begrænseren (2026-12-16).
+        else if (road * ratioOf(d.gear) * RPM < downRpm && rpm < downRpm && d.gear > 1
           && road * ratioOf(d.gear - 1) < 0.9 * redline) d.shift(d.gear - 1, wheel);
       }
 
@@ -89,15 +96,18 @@ export function createDrivetrain(def) {
       // Koblingens indgreb: 1 = helt sluppet pedal.
       let engage = 1 - clamp(input.clutchPedal ?? 0, 0, 1);
       if (ratio === 0) engage = 0;
+      let throttle = clamp(input.throttle ?? 0, 0, 1);
       if ((d.gear === 1 || d.gear === -1) && Math.abs(wheel) * def.wheelRadius < AUTO_CLUTCH_SPEED) {
-        engage = Math.min(engage, clamp((d.omega - idle) * RPM / LAUNCH_RPM_RANGE, 0, 1));
+        const bite = engine.idleRpm + throttle * (LAUNCH_RPM_FRAC * engine.redlineRpm - engine.idleRpm);
+        engage = Math.min(engage, clamp((d.omega * RPM - bite) / LAUNCH_BITE_RPM, 0, 1));
       }
 
-      // Motor: tomgangsregulator, fartbegrænser ved redline og friktion.
-      let throttle = clamp(input.throttle ?? 0, 0, 1);
+      // Motor: tomgangsregulator, fartbegrænser ved redline og friktion. Momentkurven er målt ved fuld gas
+      // og har allerede friktionen med, så friktionen virker kun i takt med, at gassen slippes (motorbremse).
       throttle = Math.max(throttle, clamp((idle - d.omega) * RPM / 100, 0, 0.3));
       if (d.omega >= redline) throttle = 0;
-      const te = engineTorque(d.omega * RPM, throttle, engine) - (d.omega > 0 ? engine.frictionTorque : 0);
+      const friction = d.omega > 0 ? engine.frictionTorque * (1 - throttle) : 0;
+      const te = engineTorque(d.omega * RPM, throttle, engine) - friction;
 
       // Kobling: det moment der netop udligner farten i dette trin (implicit, så det er stabilt),
       // begrænset af hvor meget koblingen kan overføre.

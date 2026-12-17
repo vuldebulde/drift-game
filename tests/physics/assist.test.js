@@ -21,8 +21,11 @@ const car = ({ speed = 15, driftAngle = 0, yawRate = 0 } = {}) => ({
 });
 
 describe('ASSIST_LEVELS', () => {
-  it('has the four levels from the spec', () => {
-    expect(Object.keys(ASSIST_LEVELS)).toEqual(['high', 'medium', 'low', 'off']);
+  it('has five levels: Medium+ has High\'s steering help but never cuts the power', () => {
+    expect(Object.keys(ASSIST_LEVELS)).toEqual(['high', 'mediumPlus', 'medium', 'low', 'off']);
+    expect(ASSIST_LEVELS.mediumPlus).toMatchObject({ counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: Infinity, tractionControl: true });
+    expect(ASSIST_LEVELS.mediumPlus.strongCar).toBeUndefined();
+    expect(ASSIST_LEVELS.mediumPlus.sustainCut).toBeUndefined();
     expect(ASSIST_LEVELS.high).toMatchObject({ counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25 });
     expect(ASSIST_LEVELS.medium).toMatchObject({ counterSteer: 0.6, yawDamping: 800, spinGuardDeg: 70, initiation: 0.15 });
     expect(ASSIST_LEVELS.low).toMatchObject({ counterSteer: 0.3, yawDamping: 300, spinGuardDeg: 85, initiation: 0 });
@@ -217,6 +220,21 @@ describe('help for cars too weak to hold a slide on their own', () => {
   });
 });
 
+describe('Medium+ assist', () => {
+  it('never takes the power, not even past 60° on full throttle or in a weak car', () => {
+    for (const physics of [SUPRA_A80.physics, AE86_TRUENO.physics]) {
+      const a = computeAssist(car({ driftAngle: 70, yawRate: -0.5 }), 0, 1, 0, 'mediumPlus', MAX, 0, DT, physics);
+      expect(a.powerCut).toBe(false);
+      expect(a.throttleFactor).toBe(1);
+    }
+  });
+
+  it('loosens the rear of a weak car while it slides on the throttle, like High', () => {
+    const a = computeAssist(car({ driftAngle: 20 }), 0, 1, 0, 'mediumPlus', MAX, 0, DT, AE86_TRUENO.physics);
+    expect(a.rearGripFactor).toBeLessThan(1);
+  });
+});
+
 const controls = (o = {}) => ({
   throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
   autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
@@ -308,6 +326,11 @@ describe.each([
       }), () => 0);
     }
     expect(v.state.speed * 3.6).toBeGreaterThan(100);
+  });
+
+  it('medium+: easing off the throttle keeps the drift going for 30 s', () => {
+    const { longest } = handbrakeDrift(car, 'mediumPlus', { seconds: 32, gas: 'ease' });
+    expect(longest).toBeGreaterThan(29);
   });
 
   it('off: the same input spins or straightens instead of holding', () => {

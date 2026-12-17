@@ -68,7 +68,8 @@ describe('createSettingsMenu', () => {
     expect(root.textContent).toContain('Handbrake');
     expect(root.textContent).toContain('Car: test credit');
     button('assist', 'Off').click();
-    expect(changes).toEqual([{ assist: 'off' }]);
+    button('assist', 'Medium+').click();
+    expect(changes).toEqual([{ assist: 'off' }, { assist: 'mediumPlus' }]);
   });
 
   it('settings menu: a right code says Admin is on, a wrong code says it is not right', async () => {

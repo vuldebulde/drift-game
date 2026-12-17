@@ -17,7 +17,7 @@ const KNOWN_CARS = new Set(CATALOG.map(c => c.id));
 const CATALOG_BY_ID = new Map(CATALOG.map(c => [c.id, c]));
 
 const CHOICES = {
-  assist: ['high', 'medium', 'low', 'off'],
+  assist: ['high', 'mediumPlus', 'medium', 'low', 'off'],
   gearbox: ['auto', 'manual'],
   quality: ['auto', 'ultra', 'high', 'normal', 'fast', 'low'],
   carDetail: ['auto', 'high', 'light'],   // bilens udgave (High eller Light); Auto følger grafikniveauet

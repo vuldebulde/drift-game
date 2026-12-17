@@ -8,6 +8,10 @@
 
 export const ASSIST_LEVELS = {
   high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 }, strongCar: { fromRatio: 1.3, powerCutDeg: 40 }, sustainCut: { fromDeg: 30, seconds: 4 }, tractionControl: true },
+  // Medium+: High uden gas-afbrydelse – kraften tages aldrig. En doseret drift holder, så længe man vil, men fuld
+  // gas i en stærk bil kan snurre den rundt som på Medium. (Med mindre modstyring, fx 0,75, eller et svagere
+  // spark, 0,2, faldt en doseret drift af efter 5–10 s: testen kører uden spillerens egen modstyring.)
+  mediumPlus: { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: Infinity, weakCarHelp: { targetRatio: 1.2, powerCutDeg: Infinity }, tractionControl: true },
   medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity, weakCarHelp: null },
   low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity, weakCarHelp: null },
   off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity, weakCarHelp: null },

@@ -3,7 +3,7 @@
 import { el, button } from './dom.js';
 
 export const GROUPS = [
-  { key: 'assist', label: 'Drift assist', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['off', 'Off']] },
+  { key: 'assist', label: 'Drift assist', options: [['high', 'High'], ['mediumPlus', 'Medium+'], ['medium', 'Medium'], ['low', 'Low'], ['off', 'Off']] },
   { key: 'gearbox', label: 'Gearbox', options: [['auto', 'Auto'], ['manual', 'Manual']] },
   { key: 'quality', label: 'Graphics', options: [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['normal', 'Normal'], ['fast', 'Fast'], ['low', 'Low']],
     // Fordele og ulemper ved det valgte niveau, vist under knapperne.

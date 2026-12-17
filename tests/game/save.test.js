@@ -35,6 +35,11 @@ describe('loadSave', () => {
     expect(STARTER_CAR).toBe('ae86-trueno');
   });
 
+  it('keeps the Medium+ assist level', () => {
+    const raw = { ...DEFAULTS, settings: { ...DEFAULTS.settings, assist: 'mediumPlus' } };
+    expect(loadSave(fakeStorage({ [SAVE_KEY]: JSON.stringify(raw) })).settings.assist).toBe('mediumPlus');
+  });
+
   it('gives defaults for broken JSON without throwing', () => {
     expect(loadSave(fakeStorage({ [SAVE_KEY]: '{"money": 12,' }))).toEqual(DEFAULTS);
     expect(loadSave(fakeStorage({ [SAVE_KEY]: 'null' }))).toEqual(DEFAULTS);

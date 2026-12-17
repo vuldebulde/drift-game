@@ -13,6 +13,8 @@
 // og skalaen giver de rigtige 2,265 m. Sporvidden og dækkenes radius er modellens. Modellen har ingen
 // nummerplade, så spillet sætter en på (mounts): på forkofangeren og i fordybningen bag, målt i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const MX5_NA = {
@@ -21,7 +23,7 @@ export const MX5_NA = {
   brand: 'Mazda',
   credit: '"Mazda Miata MX-5 NA" by Lexyc16 (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R4
+  engineSound: ENGINE_SOUNDS.r4,
 
   model: {
     files: {

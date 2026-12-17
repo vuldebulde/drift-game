@@ -18,6 +18,8 @@
 // måles i spillet, og skalaen giver de rigtige 2,665 m; sporvidden og dækkenes radius er modellens. Modellen har
 // ingen nummerplade, så spillet sætter en på (mounts), målt med stråler mod modellen i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const SKYLINE_R34 = {
@@ -26,7 +28,7 @@ export const SKYLINE_R34 = {
   brand: 'Nissan',
   credit: '"Nissan Skyline R34 GT-R" by Lexyc16 (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en RB26
+  engineSound: ENGINE_SOUNDS.r6Turbo,
 
   model: {
     files: {

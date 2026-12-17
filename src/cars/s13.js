@@ -13,6 +13,8 @@
 // under de viste hjul (den rigtige bil: 1,465 m og 0,30 m). Hjulene er separate meshes uden en
 // fælles gruppe pr. hjul, så de samles efter materiale (split-wheels.js), som Supraens.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const S13 = {
@@ -21,7 +23,7 @@ export const S13 = {
   brand: 'Nissan',
   credit: '"1992 Nissan Silvia S13" by bagged_ls (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R4 turbo
+  engineSound: ENGINE_SOUNDS.r4Turbo,
 
   model: {
     files: {

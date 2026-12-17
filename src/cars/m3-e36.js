@@ -13,6 +13,8 @@
 // er modellens. Modellen har en jordplade ('Scene'), som skjules. Pladernes materiale bruges også til BMW-logoerne,
 // så spillets plader lægges ovenpå (mounts), målt på modellens plader i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const M3_E36 = {
@@ -21,7 +23,7 @@ export const M3_E36 = {
   brand: 'BMW',
   credit: '"BMW E36 M3" by Martin Trafas (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R6
+  engineSound: ENGINE_SOUNDS.r6Turbo,   // nærmeste type: R6 (S50)
 
   model: {
     files: {

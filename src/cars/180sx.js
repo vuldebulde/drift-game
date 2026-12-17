@@ -12,6 +12,8 @@
 // rigtige 2,475 m. Sporvidden og dækkenes radius er modellens, så dæksporene ligger under de viste hjul.
 // De fire hjul er slået sammen i ét mesh pr. materiale og deles op af wheelParts.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const NISSAN_180SX = {
@@ -20,7 +22,7 @@ export const NISSAN_180SX = {
   brand: 'Nissan',
   credit: '"Nissan 180SX 1989 [Updated]" by Lexyc16 (CC BY-NC 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R4 turbo
+  engineSound: ENGINE_SOUNDS.r4Turbo,
 
   model: {
     files: {

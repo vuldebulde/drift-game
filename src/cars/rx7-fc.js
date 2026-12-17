@@ -15,6 +15,8 @@
 // Forhjulene har hver sine materialer, og baghjulene deler et; wheelParts deler dem op. Lakken sidder i fire
 // materialer (karosseri, spoiler, spejle og front-spoiler), som skifter farve sammen.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 const TIRES = ['tire', 'tire.005', 'tire.004'];
@@ -25,7 +27,7 @@ export const RX7_FC = {
   brand: 'Mazda',
   credit: '"Mazda RX-7 FC3S [remake]" by Myedsu (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en wankel
+  engineSound: ENGINE_SOUNDS.r4Turbo,   // nærmeste type: der findes endnu ingen wankel-optagelse med tilladt licens
 
   model: {
     files: {

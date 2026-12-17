@@ -12,6 +12,8 @@
 // ud fra dækkene og deles op af wheelParts (som SC300); bremserne ('brake') styrer med uden at rotere.
 // Modellen har ingen nummerplade, så spillet sætter en på (mounts), målt med stråler mod modellen i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const MUSTANG_GT500 = {
@@ -20,7 +22,7 @@ export const MUSTANG_GT500 = {
   brand: 'Ford',
   credit: '"Ford Mustang Shelby GT500" by Jiaxing (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en V8 med kompressor
+  engineSound: ENGINE_SOUNDS.v8Supercharged,
 
   model: {
     files: {

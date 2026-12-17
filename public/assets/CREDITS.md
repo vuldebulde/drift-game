@@ -80,11 +80,23 @@ materiale, tegnes det materiale om, så bilens originale pladetekst ikke vises; 
 | Fil | Kilde | Licens |
 |-----|-------|--------|
 | `supra-a80/engine.wav` | "Import car revs on Chassis Dyno with Turbo" af editboy23 – https://freesound.org/s/496171/ | CC0 – https://creativecommons.org/publicdomain/zero/1.0/ |
+| `r4/engine.wav` | "car engine revving up to 7000 rpm (Rover 216 GSi).aif" af Tomlija – https://freesound.org/s/106553/ | CC BY 3.0 – https://creativecommons.org/licenses/by/3.0/ |
+| `r4-turbo/engine.wav` | "DynoJet Scion FR-S" af dezoris – https://freesound.org/s/183654/ | CC0 – https://creativecommons.org/publicdomain/zero/1.0/ |
+| `v8-sc/engine.wav` | "DR015dynoRunupLateModelGMHoldenV8Supercharged951hp.mp3" af Ears68 – https://freesound.org/s/177184/ | CC0 – https://creativecommons.org/publicdomain/zero/1.0/ |
 
-Motorlyden er en Toyota Supra med turbo på rullebænk. Filen i spillet er ikke optagelsen selv, men 17 korte
-løkker skåret af den: hvert stykke er rettet ud til en fast tonehøjde (fast omdrejningstal), skåret til et
-helt antal motorcykler og lavet om til mono. Værktøjet og opskriften ligger i `scripts/engine-sound/`.
-CC0 kræver ingen kreditering, men den står her og i spillets credits alligevel.
+Én optagelse pr. motortype (del 2d):
+
+- `supra-a80/engine.wav` – en Toyota Supra med turbo på rullebænk. R6-lyden: Supra, Skyline R34, Chaser og
+  (som nærmeste type) SC300 og M3 E36.
+- `r4/engine.wav` – en Rover 216 GSi (Hondas 1,6 l 16V) med åben motorhjelm. AE86, MX-5 og M3 E30.
+- `r4-turbo/engine.wav` – en Scion FR-S på rullebænk. 180SX, S13, S14 og (som nærmeste type, indtil der findes
+  en wankel-optagelse med tilladt licens) RX-7 FC og FD.
+- `v8-sc/engine.wav` – en Holden-V8 med kompressor på rullebænk. Mustang Shelby GT500.
+
+Filerne i spillet er ikke optagelserne selv, men korte løkker skåret af dem: hvert stykke er rettet ud til en
+fast tonehøjde (fast omdrejningstal), skåret til et helt antal motorcykler og lavet om til mono. Rover-optagelsen
+(AIFF) og Holden-optagelsen (mp3) er først lavet om til WAV med macOS' `afconvert`. Værktøjet og opskrifterne
+ligger i `scripts/engine-sound/`. CC0 kræver ingen kreditering, men den står her og i spillets credits alligevel.
 
 ## Skrifttyper – `fonts/`
 

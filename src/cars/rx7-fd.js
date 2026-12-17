@@ -13,6 +13,8 @@
 // nummerplade, så spillet sætter en på (mounts): foran i luftindtaget og bag under kofangerens kant, målt med
 // stråler mod modellen i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const RX7_FD = {
@@ -21,7 +23,7 @@ export const RX7_FD = {
   brand: 'Mazda',
   credit: '"Mazda RX-7 FD" by Lexyc16 (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en wankel
+  engineSound: ENGINE_SOUNDS.r4Turbo,   // nærmeste type: der findes endnu ingen wankel-optagelse med tilladt licens
 
   model: {
     files: {

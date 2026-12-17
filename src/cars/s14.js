@@ -13,6 +13,8 @@
 // dæksporene ligger præcis under de viste hjul. Den italienske nummerplade har bogstaver som 3D-figurer
 // (Object_40 og Object_43): de skjules, og pladen (Material.020) viser spillerens tekst.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const S14 = {
@@ -21,7 +23,7 @@ export const S14 = {
   brand: 'Nissan',
   credit: '"Nissan 200SX Silvia S14" by Lexyc16 (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R4 turbo
+  engineSound: ENGINE_SOUNDS.r4Turbo,
 
   model: {
     files: {

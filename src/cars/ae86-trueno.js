@@ -14,6 +14,8 @@
 // hjul sidder lidt bredere og er lidt større end den rigtige bils 1,355 m og 0,295 m, så dæksporene ligger
 // præcis under de viste hjul. Bremsekalibrene ligger ved siden af hjulgrupperne, derfor `steerNodes`.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const AE86_TRUENO = {
@@ -22,7 +24,7 @@ export const AE86_TRUENO = {
   brand: 'Toyota',
   credit: '"Toyota AE86 Sprinter Trueno Zenki" by Martin Trafas (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en 4A-GE
+  engineSound: ENGINE_SOUNDS.r4,
 
   model: {
     files: {

@@ -14,6 +14,8 @@
 // giver de rigtige 2,73 m; sporvidden og dækkenes radius er modellens. Modellen har ingen nummerplade, så
 // spillet sætter en på (mounts), målt med stråler mod modellen i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const CHASER_JZX100 = {
@@ -22,7 +24,7 @@ export const CHASER_JZX100 = {
   brand: 'Toyota',
   credit: '"Toyota Chaser Tourer V (JZX100)" by GT Cars: Hyperspeed (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R6 med turbo
+  engineSound: ENGINE_SOUNDS.r6Turbo,
 
   model: {
     files: {

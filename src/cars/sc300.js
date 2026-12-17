@@ -13,6 +13,8 @@
 // pr. materiale og deles op af wheelParts. Modellen har ingen nummerplade, så spillet sætter en på (mounts),
 // målt med stråler mod modellen i spillet.
 
+import { ENGINE_SOUNDS } from './engine-sounds.js';
+
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
 export const SC300 = {
@@ -21,7 +23,7 @@ export const SC300 = {
   brand: 'Lexus',
   credit: '"Lexus SC300 1993" by Lexyc16 (CC BY 4.0)',   // vises i spillet: engelsk
 
-  engineSound: null,               // syntesen, indtil 2d giver en optagelse af en R6
+  engineSound: ENGINE_SOUNDS.r6Turbo,   // 2JZ-GE: samme motor som Supraens, uden turbo
 
   model: {
     files: {

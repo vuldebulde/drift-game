@@ -7,12 +7,14 @@
 
 import { CATALOG } from '../cars/catalog.js';
 import { START_MONEY } from './rating.js';
+import { MAX_LEVEL, STEER_MIN, STEER_MAX, stockTune } from './tuning.js';
 import { DEFAULT_PLATE, plateOrDefault } from './plate-text.js';
 
 export const SAVE_KEY = 'driftgame.save.v1';
 /** Startbilen: gratis, ejes altid og kan ikke sælges. */
 export const STARTER_CAR = 'ae86-trueno';
 const KNOWN_CARS = new Set(CATALOG.map(c => c.id));
+const CATALOG_BY_ID = new Map(CATALOG.map(c => [c.id, c]));
 
 const CHOICES = {
   assist: ['high', 'medium', 'low', 'off'],
@@ -56,6 +58,18 @@ function upgradeV1(raw, out) {
   if (typeof paint === 'string') out.cars['supra-a80'] = { paint };   // del 1 kørte kun Supraen
 }
 
+const clampTo = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : fallback);
+
+/** En gemt tuning (del 3): trin og styrevinkel holdes inden for grænserne, trækket skal være et bilen kan få. */
+function readTune(raw, car) {
+  const tune = stockTune(car);
+  for (const [key, max] of Object.entries(MAX_LEVEL)) tune[key] = clampTo(raw[key], 0, max, 0);
+  if (typeof raw.steerKit === 'boolean') tune.steerKit = raw.steerKit;
+  tune.steerDeg = clampTo(raw.steerDeg, STEER_MIN, STEER_MAX, STEER_MIN);
+  if (car.driveOptions.includes(raw.drive)) tune.drive = raw.drive;
+  return tune;
+}
+
 function readV2(raw, out) {
   out.money = count(raw.money) ?? out.money;
   const owned = Array.isArray(raw.ownedCars) ? raw.ownedCars.filter(id => KNOWN_CARS.has(id)) : [];
@@ -63,7 +77,11 @@ function readV2(raw, out) {
   if (out.ownedCars.includes(raw.selectedCar)) out.selectedCar = raw.selectedCar;
   if (isObject(raw.cars)) {
     for (const [id, car] of Object.entries(raw.cars)) {
-      if (KNOWN_CARS.has(id) && isObject(car) && typeof car.paint === 'string') out.cars[id] = { paint: car.paint };
+      if (!KNOWN_CARS.has(id) || !isObject(car)) continue;
+      const kept = {};
+      if (typeof car.paint === 'string') kept.paint = car.paint;
+      if (isObject(car.tune)) kept.tune = readTune(car.tune, CATALOG_BY_ID.get(id));
+      if (Object.keys(kept).length) out.cars[id] = kept;
     }
   }
   if (typeof raw.admin === 'boolean') out.admin = raw.admin;

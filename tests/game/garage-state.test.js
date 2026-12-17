@@ -3,6 +3,7 @@ import { createGarage } from '../../src/game/garage-state.js';
 import { defaultSave } from '../../src/game/save.js';
 import { CATALOG } from '../../src/cars/catalog.js';
 import { shopPrice, sellPrice, rating } from '../../src/game/rating.js';
+import { stockTune, stageCost, steerKitCost, driveCost } from '../../src/game/tuning.js';
 
 const drivable = new Set(['ae86-trueno', 'supra-a80']);
 const SUPRA = CATALOG.find(c => c.id === 'supra-a80');
@@ -96,5 +97,75 @@ describe('createGarage', () => {
     garage.setPaint('ae86-trueno', 'Black');
     expect(garage.paintOf('supra-a80')).toBe('Red');
     expect(save.cars).toEqual({ 'supra-a80': { paint: 'Red' }, 'ae86-trueno': { paint: 'Black' } });
+  });
+});
+
+describe('tuning in the garage (del 3)', () => {
+  const AE86 = CATALOG.find(c => c.id === 'ae86-trueno');
+  const R34 = CATALOG.find(c => c.id === 'skyline-r34');
+  const rich = () => { save.money = 10_000_000; };
+
+  it('a car starts stock: its tune, stats and Rating are the factory ones', () => {
+    expect(garage.tuneOf('ae86-trueno')).toEqual(stockTune(AE86));
+    expect(garage.statsOf('ae86-trueno')).toEqual({ powerHp: 130, weightKg: 940, grip: 0.95 });
+    expect(garage.currentRating('ae86-trueno')).toBe(rating(AE86));
+  });
+
+  it('buyStage takes the stage price, raises the level and the Rating', () => {
+    rich();
+    const cost = stageCost(AE86, stockTune(AE86), 'engine');
+    expect(garage.buyStage('ae86-trueno', 'engine')).toBe(true);
+    expect(save.money).toBe(10_000_000 - cost);
+    expect(garage.tuneOf('ae86-trueno').engine).toBe(1);
+    expect(garage.currentRating('ae86-trueno')).toBeGreaterThan(rating(AE86));
+  });
+
+  it('refuses a stage without the money, at max level, or on a car you do not own', () => {
+    save.money = stageCost(AE86, stockTune(AE86), 'tires') - 1;
+    expect(garage.buyStage('ae86-trueno', 'tires')).toBe(false);
+    expect(save.money).toBe(stageCost(AE86, stockTune(AE86), 'tires') - 1);
+    expect(garage.tuneOf('ae86-trueno')).toEqual(stockTune(AE86));
+    rich();
+    for (let i = 0; i < 3; i++) expect(garage.buyStage('ae86-trueno', 'tires')).toBe(true);
+    const money = save.money;
+    expect(garage.buyStage('ae86-trueno', 'tires')).toBe(false);
+    expect(save.money).toBe(money);
+    expect(garage.buyStage('supra-a80', 'engine')).toBe(false);
+    expect(garage.buyStage('ae86-trueno', 'turbo')).toBe(false);
+  });
+
+  it('steering: buy the kit once, then set 50–68° for free', () => {
+    rich();
+    expect(garage.setSteerDeg('ae86-trueno', 60)).toBe(false);
+    expect(garage.buySteerKit('ae86-trueno')).toBe(true);
+    expect(save.money).toBe(10_000_000 - steerKitCost(AE86));
+    expect(garage.buySteerKit('ae86-trueno')).toBe(false);
+    expect(garage.setSteerDeg('ae86-trueno', 80)).toBe(true);
+    expect(garage.tuneOf('ae86-trueno').steerDeg).toBe(68);
+    expect(save.money).toBe(10_000_000 - steerKitCost(AE86));
+  });
+
+  it('drivetrain: R34 converts to RWD and back, each switch costs; the AE86 cannot convert', () => {
+    rich();
+    save.ownedCars.push('skyline-r34');
+    expect(garage.convertDrive('skyline-r34', 'rwd')).toBe(true);
+    expect(garage.tuneOf('skyline-r34').drive).toBe('rwd');
+    expect(garage.convertDrive('skyline-r34', 'rwd')).toBe(false);
+    expect(garage.convertDrive('skyline-r34', 'awd')).toBe(true);
+    expect(save.money).toBe(10_000_000 - 2 * driveCost(R34));
+    expect(garage.convertDrive('ae86-trueno', 'awd')).toBe(false);
+  });
+
+  it('a tuned car sells for more, and selling forgets the tune but keeps nothing else odd', () => {
+    rich();
+    expect(garage.buy('supra-a80')).toBe(true);
+    const stockValue = garage.sellValue('supra-a80');
+    garage.setPaint('supra-a80', 'Red');
+    garage.buyStage('supra-a80', 'engine');
+    expect(garage.sellValue('supra-a80')).toBeGreaterThan(stockValue);
+    expect(garage.sell('supra-a80')).toBe(true);
+    expect(save.cars['supra-a80']).toEqual({ paint: 'Red' });
+    expect(garage.buy('supra-a80')).toBe(true);
+    expect(garage.tuneOf('supra-a80')).toEqual(stockTune(SUPRA));
   });
 });

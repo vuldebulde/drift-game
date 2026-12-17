@@ -31,7 +31,7 @@ export const START_MONEY = roundHundred(2 * MONEY_PER_MINUTE);
 /** Salgspris = denne andel af, hvad bilen koster i butikken med sin nuværende Rating. */
 export const SELL_SHARE = 0.7;
 
-function roundHundred(x) {
+export function roundHundred(x) {
   return Math.round(x / 100) * 100;
 }
 
@@ -48,7 +48,11 @@ export function potential(car) {
 
 /** Butiksprisen; currentRating er bilens Rating nu (tuning i del 3 hæver den). Startbilen er gratis. */
 export function shopPrice(car, currentRating = rating(car)) {
-  if (car.starter) return 0;
+  return car.starter ? 0 : shopValue(car, currentRating);
+}
+
+/** Hvad bilen er værd ved en given Rating – også startbilen (tuning-priserne regnes ud fra den). */
+export function shopValue(car, currentRating = rating(car)) {
   const v = 0.6 * currentRating + 0.4 * potential(car);
   const minutes = REF_MINUTES * (v / V_REF) ** PRICE_EXPONENT;
   return roundHundred(START_MONEY + minutes * MONEY_PER_MINUTE);

@@ -4,6 +4,7 @@
 import { el, button, money } from './dom.js';
 import { rating, potential } from '../game/rating.js';
 import { DEFAULT_PLATE, PLATE_MAX, plateOrDefault } from '../game/plate-text.js';
+import { createTuningPanel } from './tuning-panel.js';
 
 const SCALE = 999;                // Rating-skalaens top
 const pct = v => `${(Math.max(0, v) / SCALE * 100).toFixed(1)}%`;
@@ -15,23 +16,27 @@ const pct = v => `${(Math.max(0, v) / SCALE * 100).toFixed(1)}%`;
 export function garageModel(garage, viewedId, paints = [], plate = DEFAULT_PLATE) {
   const car = garage.entry(viewedId);
   const owned = garage.owned(viewedId);
+  // Ejede biler vises med deres tuning (del 3); butikkens biler med fabrikstallene.
+  const ratingOf = id => (garage.owned(id) ? garage.currentRating(id) : rating(garage.entry(id)));
+  const stats = owned ? garage.statsOf(viewedId) : car;
   return {
     money: garage.money,
     plate,
     viewed: {
       id: car.id, brand: car.brand, model: car.model, name: car.name,
-      rating: rating(car), potential: potential(car),
-      powerHp: car.powerHp, weightKg: car.weightKg, torqueNm: car.torqueNm,
+      rating: ratingOf(viewedId), potential: potential(car),
+      powerHp: stats.powerHp, weightKg: stats.weightKg, torqueNm: car.torqueNm,
       action: garage.action(viewedId),
       sell: garage.canSell(viewedId) ? garage.sellValue(viewedId) : null,
       paints: garage.action(viewedId).kind === 'soon' ? [] : paints,
       paint: garage.paintOf(viewedId) ?? paints[0]?.name ?? null,
       owned,
+      tunable: garage.action(viewedId).kind === 'drive',
     },
     tiles: garage.sorted().map(c => ({
       id: c.id, name: c.model, brand: c.brand,
       label: garage.owned(c.id) ? 'Owned' : money(garage.price(c.id)),
-      ratingFrac: rating(c) / SCALE,
+      ratingFrac: ratingOf(c.id) / SCALE,
       owned: garage.owned(c.id),
       viewed: c.id === viewedId,
     })),
@@ -45,7 +50,10 @@ const MAIN_TEXT = {
   soon: () => 'Coming soon',
 };
 
-/** callbacks: onBack, onView(id), onBuy(id), onSell(id), onDrive(id), onPaint(id, paint), onPlate(text). */
+/**
+ * callbacks: onBack, onView(id), onBuy(id), onSell(id), onDrive(id), onPaint(id, paint), onPlate(text), onTune(id),
+ * og tuning: Tune-skærmens callbacks (se createTuningPanel).
+ */
 export function createGarageView(root, callbacks) {
   const screen = el('div', 'garage', root);
   screen.hidden = true;
@@ -68,6 +76,7 @@ export function createGarageView(root, callbacks) {
   const actions = el('div', 'garage-actions', info);
   const main = button('garage-main', actions, '', () => pressMain());
   const sell = button('garage-sell', actions, '', () => ask('sell'));
+  const tune = button('garage-sell garage-tune', actions, 'Tune', () => callbacks.onTune?.(model.viewed.id));
   const dots = el('div', 'garage-paints', info);
   dots.setAttribute('role', 'group');
   dots.setAttribute('aria-label', 'Paint');
@@ -84,6 +93,7 @@ export function createGarageView(root, callbacks) {
   plateField.setAttribute('aria-label', 'License plate');
 
   const strip = el('div', 'garage-strip', screen);
+  const tuning = createTuningPanel(screen, callbacks.tuning);
   strip.setAttribute('aria-label', 'Cars');
 
   const confirm = el('div', 'garage-confirm', screen);
@@ -154,6 +164,7 @@ export function createGarageView(root, callbacks) {
     main.dataset.kind = v.action.kind;
     sell.hidden = v.sell === null;
     if (v.sell !== null) sell.textContent = `Sell ${money(v.sell)}`;
+    tune.hidden = !v.tunable;
 
     savedPlate = model.plate ?? DEFAULT_PLATE;
     if (root.ownerDocument.activeElement !== plateField) plateField.value = savedPlate;
@@ -224,6 +235,10 @@ export function createGarageView(root, callbacks) {
       if (e.key === 'Escape') answer(false);
       return;
     }
+    if (tuning.isOpen) {
+      if (e.key === 'Escape') callbacks.tuning?.onClose?.();
+      return;
+    }
     const active = root.ownerDocument.activeElement;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
@@ -251,7 +266,19 @@ export function createGarageView(root, callbacks) {
       screen.hidden = true;
       pending = null;
       confirm.hidden = true;
+      this.hideTuning();
     },
+    /** Tune-skærmen står i info-kolonnens plads; bilfelterne skjules, så man ikke skifter bil midt i en tuning. */
+    showTuning(m) {
+      info.hidden = strip.hidden = true;
+      tuning.show(m);
+    },
+    updateTuning(m) { tuning.update(m); },
+    hideTuning() {
+      tuning.hide();
+      info.hidden = strip.hidden = false;
+    },
+    get tuningOpen() { return tuning.isOpen; },
     back,
   };
 }

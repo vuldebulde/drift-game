@@ -30,6 +30,8 @@ import { createHud } from './ui/hud.js';
 import { createPauseMenu, createSettingsMenu } from './ui/pause-menu.js';
 import { createMainMenu } from './ui/main-menu.js';
 import { createGarageView, garageModel } from './ui/garage.js';
+import { tuningModel } from './ui/tuning-panel.js';
+import { tunedPhysics } from './cars/tuned-physics.js';
 import { createAdminPanel } from './ui/admin-panel.js';
 import { createGearButton } from './ui/gear-button.js';
 import { createLoadingBar } from './ui/loading-bar.js';
@@ -190,6 +192,7 @@ const ctl = {
 let assistTimer = 0;
 let assistPowerCut = false;              // High-hjælpens gas-afbrydelse husker sin tilstand
 let assistTraction = 1;                  // og antispinnens gasniveau
+let assistSlideTime = 0;                 // og hvor længe et glid er holdt på fuld gas (High)
 const scorer = createScorer();           // POINTS_PER_DOLLAR point = $1 (rating.js)
 const session = createDriveSession(save, scorer);   // pengene ind i Freestyle og ud igen
 let fps = 60;
@@ -199,6 +202,7 @@ function resetCar() {
   assistTimer = 0;
   assistPowerCut = false;
   assistTraction = 1;
+  assistSlideTime = 0;
   copyPose(vehicle.state, prev);
   copyPose(vehicle.state, curr);
   rig.snap();
@@ -297,6 +301,15 @@ const paintsOf = id => (carById(id)?.model.paint?.colors ?? []).map(c => ({ name
 const garageNow = () => garageModel(garage, viewed, paintsOf(viewed), save.plate);
 const refreshGarage = () => garageView.update(garageNow());
 
+// Tune-skærmen (del 3): hvert køb gemmes med det samme og viser den nye Rating og de nye penge.
+let tuneId = null;
+function afterTune(ok) {
+  if (!ok) return;
+  persist();
+  garageView.updateTuning(tuningModel(garage, tuneId));
+  refreshGarage();
+}
+
 const garageView = createGarageView(hudRoot, {
   onBack: () => go('menu'),
   onView(id) {
@@ -325,6 +338,20 @@ const garageView = createGarageView(hudRoot, {
     persist();
     setPlateText(text);
     refreshGarage();
+  },
+  onTune(id) {
+    tuneId = id;
+    garageView.showTuning(tuningModel(garage, id));
+  },
+  tuning: {
+    onBuyStage: category => afterTune(garage.buyStage(tuneId, category)),
+    onBuySteerKit: () => afterTune(garage.buySteerKit(tuneId)),
+    onSteer: deg => afterTune(garage.setSteerDeg(tuneId, deg)),
+    onConvert: drive => afterTune(garage.convertDrive(tuneId, drive)),
+    onClose() {
+      garageView.hideTuning();
+      refreshGarage();
+    },
   },
 });
 
@@ -428,7 +455,7 @@ const screens = createScreens({
       const car = shown();
       def = selectedDef();
       if (!car || car.id !== def.id) { screens.go('menu'); return; }   // startFreestyle sørger for bilen
-      P = def.physics;
+      P = tunedPhysics(def.physics, garage.entry(def.id), garage.tuneOf(def.id));   // bilen med sin tuning
       maxSteer = P.steering.maxAngleDeg * Math.PI / 180;
       vehicle = createVehicle(P, spawn);
       resetCar();
@@ -534,10 +561,11 @@ function drive(frameDt) {
     const s = vehicle.state;
     copyPose(s, prev);
     const assist = computeAssist(s, c.steer * speedSteerFactor(s.speed), c.throttle, c.handbrake,
-      save.settings.assist, maxSteer, assistTimer, dt, P, assistPowerCut, assistTraction);
+      save.settings.assist, maxSteer, assistTimer, dt, P, assistPowerCut, assistTraction, assistSlideTime);
     assistTimer = assist.initiationTimer;
     assistPowerCut = assist.powerCut;
     assistTraction = assist.traction;
+    assistSlideTime = assist.slideTime;
     ctl.throttle = c.throttle * assist.throttleFactor;
     ctl.brake = c.brake;
     ctl.handbrake = c.handbrake;

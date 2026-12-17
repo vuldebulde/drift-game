@@ -329,6 +329,38 @@ canvas { display: block; touch-action: none; }   /* træk drejer bilen, også p�
 .garage :focus-visible, .main-menu :focus-visible { outline: 2px solid var(--heat-text); outline-offset: 3px; }
 .main-item:focus-visible { outline: none; }
 
+.garage-tune[hidden] { display: none; }
+.garage-info[hidden], .garage-strip[hidden] { display: none; }
+
+/* Tune-skærmen (del 3): i info-kolonnens plads; rækker med trin-felter, næste trin og en købsknap. */
+.tuning { position: absolute; top: clamp(60px, 9vh, 100px); left: clamp(16px, 5vw, 72px); width: clamp(300px, 46vw, 500px);
+  box-sizing: border-box; max-height: calc(100vh - clamp(60px, 9vh, 100px) - 24px); overflow-y: auto; display: grid; gap: 10px; padding: 20px 22px;
+  border-radius: 18px; background: rgba(14, 15, 18, 0.82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+  0 18px 50px rgba(0, 0, 0, 0.45); backdrop-filter: blur(10px); pointer-events: auto; }
+.tuning[hidden] { display: none; }
+.tuning-title { margin: 0 0 -4px; color: var(--heat-text); font-size: 13px; font-weight: 800; letter-spacing: 0.18em;
+  text-transform: uppercase; }
+.tuning-name { margin: 0; font-size: clamp(26px, 2.6vw, 36px); font-weight: 900; font-style: italic; font-stretch: 118%;
+  letter-spacing: -0.02em; line-height: 1; }
+.tuning-rows { display: grid; gap: 8px; }
+.tune-row { display: grid; gap: 6px; padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.tune-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.tune-cat { min-width: 78px; font-size: 15px; font-weight: 800; }
+.tune-pips { display: flex; flex: none; gap: 4px; }
+.tune-pips i { width: 18px; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
+.tune-pips i.on { background: var(--heat); box-shadow: 0 0 8px rgba(255, 160, 40, 0.6); }
+.tune-current { flex: 1 1 120px; min-width: 0; color: var(--dim); font-size: 13px; font-weight: 600; text-align: right; }
+.tune-bottom { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tune-next { display: grid; flex: 1; min-width: 150px; font-size: 13px; color: var(--dim); }
+.tune-next-name { color: #fff; font-size: 14px; font-weight: 700; }
+.tune-delta { font-variant-numeric: tabular-nums; color: var(--heat-text); font-weight: 700; }
+.tune-buy { margin-left: auto; padding: 8px 14px; border: 0; border-radius: 11px; background: var(--heat); color: var(--heat-ink);
+  font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.tune-buy:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.55); cursor: default; }
+.tune-slider { flex: 1; accent-color: #ffa21f; }
+.tuning-done { justify-self: start; margin-top: 4px; }
+
 @media (prefers-reduced-motion: reduce) {
   .hud *, .menu *, .garage *, .notice, .loading * { animation: none !important; transition: none !important; }
 }

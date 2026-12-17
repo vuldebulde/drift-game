@@ -116,6 +116,33 @@ describe('loadSave', () => {
     expect(save.cars).toEqual({ s13: { paint: 'Blue' } });
   });
 
+  describe('tuning (del 3)', () => {
+    const TUNE = { engine: 2, weight: 1, tires: 3, steerKit: true, steerDeg: 60, drive: 'rwd' };
+    const load = cars => loadSave(stored({ ...DEFAULTS, cars })).cars;
+
+    it('keeps a valid tune next to the paint, and either one alone', () => {
+      expect(load({ s13: { paint: 'Lime Green', tune: TUNE } })).toEqual({ s13: { paint: 'Lime Green', tune: TUNE } });
+      expect(load({ s13: { tune: TUNE } })).toEqual({ s13: { tune: TUNE } });
+      expect(load({ s13: { paint: 'Blue' } })).toEqual({ s13: { paint: 'Blue' } });
+    });
+
+    it('clamps levels and steering, and replaces anything that is not a number', () => {
+      const tune = load({ s13: { tune: { engine: 9, weight: -1, tires: '2', steerKit: 'yes', steerDeg: 80, drive: 'rwd' } } }).s13.tune;
+      expect(tune).toEqual({ engine: 4, weight: 0, tires: 0, steerKit: false, steerDeg: 68, drive: 'rwd' });
+      expect(load({ s13: { tune: { ...TUNE, steerDeg: 30, engine: 2.6 } } }).s13.tune).toMatchObject({ steerDeg: 50, engine: 2 });
+    });
+
+    it('only keeps a drivetrain the car can be converted to', () => {
+      expect(load({ s13: { tune: { ...TUNE, drive: 'awd' } } }).s13.tune.drive).toBe('rwd');
+      expect(load({ 'm3-e30': { tune: { ...TUNE, drive: 'awd' } } })['m3-e30'].tune.drive).toBe('awd');
+      expect(load({ 'skyline-r34': { tune: { ...TUNE, drive: 'fwd' } } })['skyline-r34'].tune.drive).toBe('awd');
+    });
+
+    it('drops a tune on an unknown car or one that is not an object', () => {
+      expect(load({ 'ferrari-f40': { tune: TUNE }, s13: { tune: 'max' } })).toEqual({});
+    });
+  });
+
   it('survives storage that cannot be read at all', () => {
     const broken = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('SecurityError'); } };
     expect(loadSave(broken)).toEqual(DEFAULTS);

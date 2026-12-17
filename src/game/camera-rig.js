@@ -15,10 +15,10 @@ export function nextCameraMode(mode) {
 }
 
 // Kamera C (2026-12-15): 8,4 m bag bilen og 48° gjorde bilen for lille (ca. 12 % af skærmens bredde).
-// "near" er 5,4 m bag og 1,8 m oppe: bilen fylder ca. 26 % af bredden. Kameraet sigter lavt (0,6 m),
+// "near" er 4,6 m bag og 2,1 m oppe (brugeren 2026-12-17: tættere og lidt højere). Kameraet sigter lavt (0,6 m),
 // så bilen står højere i billedet og fri af speedometeret. "far" (2026-12-16) viser mere af banen.
 const CHASE = {
-  near: { distance: 5.4, height: 1.8, look: 0.6 },
+  near: { distance: 4.6, height: 2.1, look: 0.6 },
   far: { distance: 7.6, height: 2.9, look: 0.8 },
 };
 const DRIFT_FOLLOW = 0.5;          // hvor meget kameraet drejer med mod hastigheden (0 = heading, 1 = velocity)

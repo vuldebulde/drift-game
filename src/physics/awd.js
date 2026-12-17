@@ -14,6 +14,9 @@ const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
  * Andelen (0 … maxFront) af drivlinjens moment, der går til forhjulene. Fortegnet tæller ikke: bakgear deler ens.
  * lateralG: bilens sideværts acceleration i g (fortegnet tæller ikke).
  */
+/** Opsætningen, R34'en har fra fabrikken, og som en ombygning til firehjulstræk (del 3) giver andre biler. */
+export const AWD_STANDARD = Object.freeze({ maxFront: 0.5, fullAtSlip: 0.1, openAtLateralG: 0.3 });
+
 export function awdFrontShare(awd, rearOmega, frontOmega, lateralG = 0) {
   if (!awd) return 0;
   const rear = Math.abs(rearOmega), front = Math.abs(frontOmega);

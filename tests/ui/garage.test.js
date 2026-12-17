@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createGarageView, garageModel } from '../../src/ui/garage.js';
+import { tuningModel } from '../../src/ui/tuning-panel.js';
 import { createGarage } from '../../src/game/garage-state.js';
 import { defaultSave } from '../../src/game/save.js';
 import { CATALOG } from '../../src/cars/catalog.js';
@@ -31,6 +32,8 @@ beforeEach(() => {
     onBuy: id => calls.push(['buy', id]), onSell: id => calls.push(['sell', id]),
     onDrive: id => calls.push(['drive', id]), onPaint: (id, p) => calls.push(['paint', id, p]),
     onPlate: text => calls.push(['plate', text]),
+    onTune: id => calls.push(['tune', id]),
+    tuning: { onClose: () => calls.push(['tune-close']) },
   });
 });
 
@@ -294,5 +297,41 @@ describe('the plate field', () => {
     type('NEW');
     view.update(garageModel(garage, 'ae86-trueno', PAINTS['ae86-trueno'], 'VULD3'));
     expect(field().value).toBe('NEW');
+  });
+});
+
+describe('tuning in the garage view (del 3)', () => {
+  it('an owned, tuned car shows its tuned Rating and power in the garage and on its tile', () => {
+    save.money = 10_000_000;
+    garage.buyStage('ae86-trueno', 'engine');
+    const m = garageModel(garage, 'ae86-trueno');
+    expect(m.viewed.rating).toBe(garage.currentRating('ae86-trueno'));
+    expect(m.viewed.rating).toBeGreaterThan(rating(CATALOG[0]));
+    expect(m.viewed.powerHp).toBe(garage.statsOf('ae86-trueno').powerHp);
+    expect(m.tiles.find(t => t.id === 'ae86-trueno').ratingFrac).toBeCloseTo(m.viewed.rating / 999, 6);
+    expect(m.viewed.tunable).toBe(true);
+    expect(garageModel(garage, 'supra-a80').viewed.tunable).toBe(false);
+  });
+
+  it('the Tune button is there only for a car you can drive, and reports it', () => {
+    render('supra-a80');
+    expect(byText('Tune').hidden).toBe(true);
+    render('ae86-trueno');
+    expect(byText('Tune').hidden).toBe(false);
+    byText('Tune').click();
+    expect(calls).toEqual([['tune', 'ae86-trueno']]);
+  });
+
+  it('while the tune screen is open, Escape closes it instead of leaving the garage, and the arrows do nothing', () => {
+    render('ae86-trueno');
+    view.showTuning(tuningModel(garage, 'ae86-trueno'));
+    expect($('.garage-info').hidden).toBe(true);
+    press('ArrowRight');
+    press('Escape');
+    expect(calls).toEqual([['tune-close']]);
+    view.hideTuning();
+    expect($('.garage-info').hidden).toBe(false);
+    press('Escape');
+    expect(calls).toEqual([['tune-close'], ['back']]);
   });
 });

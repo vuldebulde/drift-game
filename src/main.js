@@ -30,6 +30,8 @@ import { createHud } from './ui/hud.js';
 import { createPauseMenu, createSettingsMenu } from './ui/pause-menu.js';
 import { createMainMenu } from './ui/main-menu.js';
 import { createGarageView, garageModel } from './ui/garage.js';
+import { tuningModel } from './ui/tuning-panel.js';
+import { tunedPhysics } from './cars/tuned-physics.js';
 import { createAdminPanel } from './ui/admin-panel.js';
 import { createGearButton } from './ui/gear-button.js';
 import { createLoadingBar } from './ui/loading-bar.js';
@@ -297,6 +299,15 @@ const paintsOf = id => (carById(id)?.model.paint?.colors ?? []).map(c => ({ name
 const garageNow = () => garageModel(garage, viewed, paintsOf(viewed), save.plate);
 const refreshGarage = () => garageView.update(garageNow());
 
+// Tune-skærmen (del 3): hvert køb gemmes med det samme og viser den nye Rating og de nye penge.
+let tuneId = null;
+function afterTune(ok) {
+  if (!ok) return;
+  persist();
+  garageView.updateTuning(tuningModel(garage, tuneId));
+  refreshGarage();
+}
+
 const garageView = createGarageView(hudRoot, {
   onBack: () => go('menu'),
   onView(id) {
@@ -325,6 +336,20 @@ const garageView = createGarageView(hudRoot, {
     persist();
     setPlateText(text);
     refreshGarage();
+  },
+  onTune(id) {
+    tuneId = id;
+    garageView.showTuning(tuningModel(garage, id));
+  },
+  tuning: {
+    onBuyStage: category => afterTune(garage.buyStage(tuneId, category)),
+    onBuySteerKit: () => afterTune(garage.buySteerKit(tuneId)),
+    onSteer: deg => afterTune(garage.setSteerDeg(tuneId, deg)),
+    onConvert: drive => afterTune(garage.convertDrive(tuneId, drive)),
+    onClose() {
+      garageView.hideTuning();
+      refreshGarage();
+    },
   },
 });
 
@@ -428,7 +453,7 @@ const screens = createScreens({
       const car = shown();
       def = selectedDef();
       if (!car || car.id !== def.id) { screens.go('menu'); return; }   // startFreestyle sørger for bilen
-      P = def.physics;
+      P = tunedPhysics(def.physics, garage.entry(def.id), garage.tuneOf(def.id));   // bilen med sin tuning
       maxSteer = P.steering.maxAngleDeg * Math.PI / 180;
       vehicle = createVehicle(P, spawn);
       resetCar();

@@ -192,6 +192,7 @@ const ctl = {
 let assistTimer = 0;
 let assistPowerCut = false;              // High-hjælpens gas-afbrydelse husker sin tilstand
 let assistTraction = 1;                  // og antispinnens gasniveau
+let assistSlideTime = 0;                 // og hvor længe et glid er holdt på fuld gas (High)
 const scorer = createScorer();           // POINTS_PER_DOLLAR point = $1 (rating.js)
 const session = createDriveSession(save, scorer);   // pengene ind i Freestyle og ud igen
 let fps = 60;
@@ -201,6 +202,7 @@ function resetCar() {
   assistTimer = 0;
   assistPowerCut = false;
   assistTraction = 1;
+  assistSlideTime = 0;
   copyPose(vehicle.state, prev);
   copyPose(vehicle.state, curr);
   rig.snap();
@@ -559,10 +561,11 @@ function drive(frameDt) {
     const s = vehicle.state;
     copyPose(s, prev);
     const assist = computeAssist(s, c.steer * speedSteerFactor(s.speed), c.throttle, c.handbrake,
-      save.settings.assist, maxSteer, assistTimer, dt, P, assistPowerCut, assistTraction);
+      save.settings.assist, maxSteer, assistTimer, dt, P, assistPowerCut, assistTraction, assistSlideTime);
     assistTimer = assist.initiationTimer;
     assistPowerCut = assist.powerCut;
     assistTraction = assist.traction;
+    assistSlideTime = assist.slideTime;
     ctl.throttle = c.throttle * assist.throttleFactor;
     ctl.brake = c.brake;
     ctl.handbrake = c.handbrake;

@@ -192,7 +192,71 @@ describe('help for cars too weak to hold a slide on their own', () => {
     expect(computeAssist(car({ driftAngle: 42 }), 0, 1, 0, 'high', MAX, 0, DT, SUPRA, false).powerCut).toBe(false);
     expect(computeAssist(car({ driftAngle: 38 }), 0, 1, 0, 'high', MAX, 0, DT, strong, false).powerCut).toBe(false);
   });
+
+  // Del 3: en fast vinkel flytter bare ligevægten ned under grænsen (anmeldelsen fandt 278 delvist tunede biler, der
+  // drev af sig selv). Holdes et glid på fuld gas uden at spilleren styrer, tages kraften efter 4 s – uanset vinkel.
+  it('high: a slide held on full throttle without steering loses the power after 4 s, whatever its angle', () => {
+    const s = car({ driftAngle: 35 });
+    let time = 0, r;
+    const run = (seconds, { steer = 0, throttle = 1, level = 'high' } = {}) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) {
+        r = computeAssist(s, steer, throttle, 0, level, MAX, 0, DT, SUPRA, false, 1, time);
+        time = r.slideTime;
+      }
+      return r;
+    };
+    expect(run(3.9).powerCut).toBe(false);
+    expect(run(0.2).powerCut).toBe(true);
+    time = 0;
+    expect(run(6, { steer: 0.5 }).powerCut).toBe(false);          // spilleren styrer selv: han kører bilen
+    time = 0;
+    run(3.9);
+    expect(run(0.1, { throttle: 0.6 }).slideTime).toBe(0);        // at dosere gassen starter forfra
+    time = 0;
+    expect(run(6, { level: 'medium' }).powerCut).toBe(false);     // kun High
+  });
 });
+
+const controls = (o = {}) => ({
+  throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
+  autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
+});
+
+/**
+ * 0,4 s håndbremse og 0,6 s styring ind i svinget, derefter ingen styring. Gassen: 'hold' = fuld gas hele tiden,
+ * 'ease' = spilleren doserer (fuld gas under 30°, mindre over). Returnerer glidevinkler og længste drift.
+ */
+function handbrakeDrift(car, level, { seconds = 4.4, gas = 'hold' } = {}) {
+  const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
+  v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
+  let timer = 0, cut = false, traction = 1, slideTime = 0, max = 0, run = 0, longest = 0, gap = 0;
+  const samples = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    const t = i * DT;
+    const entry = t < 0.4;
+    const angle = Math.abs(v.state.driftAngle);
+    const raw = t < 0.6 ? 0.6 : 0, handbrake = entry ? 1 : 0;
+    const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
+    const lock = car.steering.maxAngleDeg * RAD;   // bilens egen styrevinkel (styrekittet giver op til 65°)
+    const a = computeAssist(v.state, raw, throttle, handbrake, level, lock, timer, DT, car, cut, traction, slideTime);
+    timer = a.initiationTimer;
+    cut = a.powerCut;
+    traction = a.traction;
+    slideTime = a.slideTime;
+    v.step(DT, controls({
+      steerAngle: a.steerAngle, throttle: throttle * a.throttleFactor, handbrake,
+      yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
+    }), () => 0);
+    max = Math.max(max, angle);
+    if (t > 1.4 && t < 4.4) samples.push(angle);
+    // Som pointsystemet (LONG_DRIFT_BREAK): et dyk på under 0,5 s afbryder ikke en lang drift.
+    const drifting = t > 1 && angle >= 10 && angle <= 110 && v.state.speed * 3.6 > 20;
+    gap = drifting ? 0 : gap + DT;
+    run = drifting || (run > 0 && gap < 0.5) ? run + DT : 0;
+    longest = Math.max(longest, run);
+  }
+  return { max, samples, longest, last: Math.abs(v.state.driftAngle) };
+}
 
 /** En bil fra DRIVABLE med tuning: makeTune(catalog-post) → tune. */
 function tuned(id, makeTune) {
@@ -208,53 +272,14 @@ describe.each([
   ['Nissan Skyline R34 converted to RWD', tuned('skyline-r34', e => ({ ...stockTune(e), drive: 'rwd' }))],
   ['BMW M3 E30 converted to AWD', tuned('m3-e30', e => ({ ...stockTune(e), drive: 'awd' }))],
 ])('assist with the car: %s', (_, car) => {
-  const controls = (o = {}) => ({
-    throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
-    autoGear: true, yawAssistTorque: 0, rearGripFactor: 1, ...o,
-  });
-
-  /**
-   * 0,4 s håndbremse og 0,6 s styring ind i svinget, derefter ingen styring. Gassen: 'hold' = fuld gas hele tiden,
-   * 'ease' = spilleren doserer (fuld gas under 30°, mindre over). Returnerer glidevinkler og længste drift.
-   */
-  function handbrakeDrift(level, { seconds = 4.4, gas = 'hold' } = {}) {
-    const v = createVehicle(car, { x: 0, z: 0, yaw: 0 });
-    v.reset({ x: 0, z: 0, yaw: 0 }, 50 / 3.6);
-    let timer = 0, cut = false, traction = 1, max = 0, run = 0, longest = 0, gap = 0;
-    const samples = [];
-    for (let i = 0; i < Math.round(seconds / DT); i++) {
-      const t = i * DT;
-      const entry = t < 0.4;
-      const angle = Math.abs(v.state.driftAngle);
-      const raw = t < 0.6 ? 0.6 : 0, handbrake = entry ? 1 : 0;
-      const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
-      const lock = car.steering.maxAngleDeg * RAD;   // bilens egen styrevinkel (styrekittet giver op til 65°)
-      const a = computeAssist(v.state, raw, throttle, handbrake, level, lock, timer, DT, car, cut, traction);
-      timer = a.initiationTimer;
-      cut = a.powerCut;
-      traction = a.traction;
-      v.step(DT, controls({
-        steerAngle: a.steerAngle, throttle: throttle * a.throttleFactor, handbrake,
-        yawAssistTorque: a.yawAssistTorque, rearGripFactor: a.rearGripFactor,
-      }), () => 0);
-      max = Math.max(max, angle);
-      if (t > 1.4 && t < 4.4) samples.push(angle);
-      // Som pointsystemet (LONG_DRIFT_BREAK): et dyk på under 0,5 s afbryder ikke en lang drift.
-      const drifting = t > 1 && angle >= 10 && angle <= 110 && v.state.speed * 3.6 > 20;
-      gap = drifting ? 0 : gap + DT;
-      run = drifting || (run > 0 && gap < 0.5) ? run + DT : 0;
-      longest = Math.max(longest, run);
-    }
-    return { max, samples, longest, last: Math.abs(v.state.driftAngle) };
-  }
 
   it('high: catches a handbrake drift at full throttle without spinning', () => {
-    const { max } = handbrakeDrift('high');
+    const { max } = handbrakeDrift(car, 'high');
     expect(max).toBeLessThan(90);
   });
 
   it('high: holding only the throttle does not drift forever – the slide ends within 10 s', () => {
-    const { longest, max } = handbrakeDrift('high', { seconds: 30 });
+    const { longest, max } = handbrakeDrift(car, 'high', { seconds: 30 });
     expect(longest).toBeLessThan(10);
     expect(max).toBeLessThan(90);
   });
@@ -262,7 +287,7 @@ describe.each([
   it('high: easing off the throttle keeps the drift going for 30 s', () => {
     // 32 s: en bil med bedre dæk (del 3) kommer først sidelæns ~1 s senere på det samme korte håndbremse-tryk.
     // Kravet er det samme: driften holder sammenhængende i over 29 s.
-    const { longest } = handbrakeDrift('high', { seconds: 32, gas: 'ease' });
+    const { longest } = handbrakeDrift(car, 'high', { seconds: 32, gas: 'ease' });
     expect(longest).toBeGreaterThan(29);
   });
 
@@ -286,8 +311,22 @@ describe.each([
   });
 
   it('off: the same input spins or straightens instead of holding', () => {
-    const { max, samples } = handbrakeDrift('off');
+    const { max, samples } = handbrakeDrift(car, 'off');
     const held = samples.every(d => d >= 15 && d <= 60);
     expect(max > 90 || !held).toBe(true);
+  });
+});
+
+// Del 3: spillerne kører mest med delvis tuning. Hver kategori alene på hvert trin, og styrekittet alene.
+const PARTIAL = [
+  ...[1, 2, 3, 4].map(engine => ({ engine })), ...[1, 2, 3].map(weight => ({ weight })),
+  ...[1, 2, 3].map(tires => ({ tires })), { steerKit: true, steerDeg: 65 },
+];
+
+describe.each(Object.keys(DRIVABLE))('High assist with a partly tuned %s', id => {
+  it.each(PARTIAL.map(p => [JSON.stringify(p), p]))('%s: holding only the throttle ends the drift within 10 s', (_, part) => {
+    const { longest, max } = handbrakeDrift(tuned(id, e => ({ ...stockTune(e), ...part })), 'high', { seconds: 30 });
+    expect(longest).toBeLessThan(10);
+    expect(max).toBeLessThan(90);
   });
 });

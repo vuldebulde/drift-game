@@ -13,11 +13,11 @@ function fakeCamera() {
 }
 
 describe('chaseTarget', () => {
-  it('sits 5.4 m behind and 1.8 m above a parked car, aiming 0.6 m up (camera C: the car fills about a quarter of the width)', () => {
+  it('sits 4.6 m behind and 2.1 m above a parked car, aiming 0.6 m up (camera C: the car fills about a quarter of the width)', () => {
     const { position, lookAt } = chaseTarget({ x: 3, z: 5, yaw: 0 }, { x: 0, z: 0 }, 0);
     expect(position.z).toBeLessThan(5);
-    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(5.4, 9);
-    expect(position.y).toBeCloseTo(1.8, 9);
+    expect(Math.hypot(position.x - 3, position.z - 5)).toBeCloseTo(4.6, 9);
+    expect(position.y).toBeCloseTo(2.1, 9);
     expect(lookAt.y).toBeCloseTo(0.6, 9);
     expect(position.x).toBeCloseTo(3, 9);
     expect(lookAt.z).toBeGreaterThan(position.z);
@@ -57,7 +57,7 @@ describe('createCameraRig when reversing', () => {
     const rig = createCameraRig(cam);
     rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0.05, z: -8 }, 8);
     expect(Math.abs(cam.position.x)).toBeLessThan(0.5);
-    expect(cam.position.z).toBeCloseTo(-5.4, 1);
+    expect(cam.position.z).toBeCloseTo(-4.6, 1);
   });
 });
 
@@ -76,10 +76,10 @@ describe('createCameraRig', () => {
     const rig = createCameraRig(cam);
     expect(rig.mode).toBe('near');
     rig.update(1 / 60, { x: 0, z: 0, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeCloseTo(-5.4, 9);
+    expect(cam.position.z).toBeCloseTo(-4.6, 9);
     rig.update(1 / 60, { x: 0, z: 10, yaw: 0 }, { x: 0, z: 0 }, 0);
-    expect(cam.position.z).toBeGreaterThan(-5.4);
-    expect(cam.position.z).toBeLessThan(10 - 5.4);
+    expect(cam.position.z).toBeGreaterThan(-4.6);
+    expect(cam.position.z).toBeLessThan(10 - 4.6);
     expect(cam.fov).toBe(52);
     expect(cam.updated).toBeGreaterThan(0);
   });
@@ -152,11 +152,11 @@ describe('mouse look', () => {
     rig.look(300, 0);                                    // ca. 90° til højre: kameraet står ude på siden
     run(rig, 1);
     expect(Math.abs(cam.position.x)).toBeGreaterThan(3);
-    expect(Math.hypot(cam.position.x, cam.position.z)).toBeCloseTo(5.4, 0);
+    expect(Math.hypot(cam.position.x, cam.position.z)).toBeCloseTo(4.6, 0);
     rig.releaseLook();
     run(rig, 2);
     expect(Math.abs(cam.position.x)).toBeLessThan(0.1);
-    expect(cam.position.z).toBeCloseTo(-5.4, 1);
+    expect(cam.position.z).toBeCloseTo(-4.6, 1);
   });
 
   it('never swings past straight behind looking forward: at most a look straight back', () => {
@@ -164,7 +164,7 @@ describe('mouse look', () => {
     const rig = createCameraRig(cam);
     rig.look(100000, 0);
     run(rig, 0.5);
-    expect(cam.position.z).toBeGreaterThan(5);           // foran bilen og kigger bagud
+    expect(cam.position.z).toBeGreaterThan(4);           // foran bilen og kigger bagud
   });
 
   it('dragging down lifts the chase camera, but never under the road', () => {

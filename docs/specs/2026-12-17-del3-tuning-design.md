@@ -17,7 +17,7 @@ biler kan få kraften ned (i dag er R34/Supra/Mustang grebsbegrænsede fra stils
   - **Engine** – Stage 1–4. Hk går fra fabrikstal mod `tuneCap.powerHp`. Hvert trin har et bilspecifikt navn.
   - **Weight** – trin 1–3 mod `tuneCap.weightKg`. Fælles navne.
   - **Tires** – trin 1–3 mod `tuneCap.grip`. Fælles navne.
-  - **Steering kit** – ét køb; derefter en skyder 50–65° (gratis at flytte).
+  - **Steering kit** – ét køb; derefter en skyder 50–68° (gratis at flytte).
   - **Drivetrain** – kun hvor `driveOptions` har mere end én mulighed: R34 → RWD, E30 og Chaser → AWD. Kan skiftes tilbage.
 - Hvert købt trin hæver bilens **nuværende Rating**; garagens Rating/Potential-bjælke og bilfelternes tal
   viser den tunede Rating, og salgsprisen følger den (allerede `sellPrice(car, currentRating)`).

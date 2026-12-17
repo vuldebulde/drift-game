@@ -8,7 +8,7 @@ import { rating, shopValue, roundHundred } from './rating.js';
 
 export const MAX_LEVEL = { engine: 4, weight: 3, tires: 3 };
 export const STEER_MIN = 50;
-export const STEER_MAX = 65;
+export const STEER_MAX = 68;
 export const WEIGHT_STAGES = ['Stripped interior', 'Carbon bonnet & boot', 'Lexan windows & race seat'];
 export const TIRE_STAGES = ['Sport tires', 'Semi-slicks', 'Competition tires'];
 

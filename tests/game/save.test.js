@@ -128,7 +128,7 @@ describe('loadSave', () => {
 
     it('clamps levels and steering, and replaces anything that is not a number', () => {
       const tune = load({ s13: { tune: { engine: 9, weight: -1, tires: '2', steerKit: 'yes', steerDeg: 80, drive: 'rwd' } } }).s13.tune;
-      expect(tune).toEqual({ engine: 4, weight: 0, tires: 0, steerKit: false, steerDeg: 65, drive: 'rwd' });
+      expect(tune).toEqual({ engine: 4, weight: 0, tires: 0, steerKit: false, steerDeg: 68, drive: 'rwd' });
       expect(load({ s13: { tune: { ...TUNE, steerDeg: 30, engine: 2.6 } } }).s13.tune).toMatchObject({ steerDeg: 50, engine: 2 });
     });
 

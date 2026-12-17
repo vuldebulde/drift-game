@@ -134,14 +134,14 @@ describe('tuning in the garage (del 3)', () => {
     expect(garage.buyStage('ae86-trueno', 'turbo')).toBe(false);
   });
 
-  it('steering: buy the kit once, then set 50–65° for free', () => {
+  it('steering: buy the kit once, then set 50–68° for free', () => {
     rich();
     expect(garage.setSteerDeg('ae86-trueno', 60)).toBe(false);
     expect(garage.buySteerKit('ae86-trueno')).toBe(true);
     expect(save.money).toBe(10_000_000 - steerKitCost(AE86));
     expect(garage.buySteerKit('ae86-trueno')).toBe(false);
-    expect(garage.setSteerDeg('ae86-trueno', 70)).toBe(true);
-    expect(garage.tuneOf('ae86-trueno').steerDeg).toBe(65);
+    expect(garage.setSteerDeg('ae86-trueno', 80)).toBe(true);
+    expect(garage.tuneOf('ae86-trueno').steerDeg).toBe(68);
     expect(save.money).toBe(10_000_000 - steerKitCost(AE86));
   });
 

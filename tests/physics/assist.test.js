@@ -267,7 +267,7 @@ function tuned(id, makeTune) {
 describe.each([
   ['Concept Car', CAR_CONCEPT.physics],
   ...Object.values(DRIVABLE).map(c => [c.name, c.physics]),
-  // Del 3: fuldt tunet (mest kraft, mindst vægt, bedste dæk, styrekit på 65°) skal køre lige så godt.
+  // Del 3: fuldt tunet (mest kraft, mindst vægt, bedste dæk, styrekit på 68°) skal køre lige så godt.
   ...Object.values(DRIVABLE).map(c => [`${c.name} (full tune)`, tuned(c.id, FULL_TUNE)]),
   ['Nissan Skyline R34 converted to RWD', tuned('skyline-r34', e => ({ ...stockTune(e), drive: 'rwd' }))],
   ['BMW M3 E30 converted to AWD', tuned('m3-e30', e => ({ ...stockTune(e), drive: 'awd' }))],
@@ -320,7 +320,7 @@ describe.each([
 // Del 3: spillerne kører mest med delvis tuning. Hver kategori alene på hvert trin, og styrekittet alene.
 const PARTIAL = [
   ...[1, 2, 3, 4].map(engine => ({ engine })), ...[1, 2, 3].map(weight => ({ weight })),
-  ...[1, 2, 3].map(tires => ({ tires })), { steerKit: true, steerDeg: 65 },
+  ...[1, 2, 3].map(tires => ({ tires })), { steerKit: true, steerDeg: 68 },
 ];
 
 describe.each(Object.keys(DRIVABLE))('High assist with a partly tuned %s', id => {

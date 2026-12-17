@@ -12,7 +12,7 @@ const full = c => ({ ...stockTune(c), engine: 4, weight: 3, tires: 3 });
 describe('tuning levels', () => {
   it('has the levels and steering range from the spec', () => {
     expect(MAX_LEVEL).toEqual({ engine: 4, weight: 3, tires: 3 });
-    expect([STEER_MIN, STEER_MAX]).toEqual([50, 65]);
+    expect([STEER_MIN, STEER_MAX]).toEqual([50, 68]);
   });
 
   it.each(CATALOG.map(c => [c.id, c]))('%s: stock tune gives the factory numbers', (_, c) => {

@@ -50,7 +50,7 @@ describe('tuningModel', () => {
   it('steering and drivetrain: kit price, then the slider; conversion only where the car has one', () => {
     save.money = 10_000_000;
     let m = tuningModel(garage, 's13');
-    expect(m.steer).toEqual({ kit: false, deg: 50, min: 50, max: 65, kitCost: steerKitCost(S13), canBuy: true });
+    expect(m.steer).toEqual({ kit: false, deg: 50, min: 50, max: 68, kitCost: steerKitCost(S13), canBuy: true });
     expect(m.drive.options).toEqual(['rwd']);
     garage.buySteerKit('s13');
     garage.setSteerDeg('s13', 58);

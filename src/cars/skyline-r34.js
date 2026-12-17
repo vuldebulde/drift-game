@@ -19,6 +19,7 @@
 // ingen nummerplade, så spillet sætter en på (mounts), målt med stråler mod modellen i spillet.
 
 import { ENGINE_SOUNDS } from './engine-sounds.js';
+import { AWD_STANDARD } from '../physics/awd.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 
@@ -100,7 +101,7 @@ export const SKYLINE_R34 = {
     },
     clutch: { maxTorque: 600 },
     diff: { type: 'locked' },
-    awd: { maxFront: 0.5, fullAtSlip: 0.1, openAtLateralG: 0.3 },
+    awd: { ...AWD_STANDARD },
     brakes: { maxTorque: 3500, frontBias: 0.65, handbrakeTorque: 2700 },
     aero: { cdA: 0.62, rollingResistance: 0.015 },
     collision: { length: 4.6, width: 1.785, circles: 4 },

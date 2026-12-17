@@ -7,7 +7,7 @@
  */
 
 export const ASSIST_LEVELS = {
-  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 }, tractionControl: true },
+  high:   { counterSteer: 0.9, yawDamping: 1400, spinGuardDeg: 55, initiation: 0.25, powerCutDeg: 50, weakCarHelp: { targetRatio: 1.2, powerCutDeg: 45 }, strongCar: { fromRatio: 1.3, powerCutDeg: 40 }, tractionControl: true },
   medium: { counterSteer: 0.6, yawDamping: 800,  spinGuardDeg: 70, initiation: 0.15, powerCutDeg: Infinity, weakCarHelp: null },
   low:    { counterSteer: 0.3, yawDamping: 300,  spinGuardDeg: 85, initiation: 0,    powerCutDeg: Infinity, weakCarHelp: null },
   off:    { counterSteer: 0,   yawDamping: 0,    spinGuardDeg: Infinity, initiation: 0, powerCutDeg: Infinity, weakCarHelp: null },
@@ -34,6 +34,9 @@ const LIFT_THROTTLE = 0.2;
 // tidligere (weakCarHelp.powerCutDeg), ellers finder en hjulpet bil en ligevægt lige under 50° og
 // drifter af sig selv, så længe man holder gassen.
 const HELP_FROM_DEG = 5;
+// Stærke biler (kun High, del 3): en tunet bil med meget mere kraft end fabrikken (powerRatio ≥ strongCar.fromRatio)
+// finder samme slags ligevægt lige under 50° og driver for evigt på fuld gas. Den får gas-afbrydelsen ved 40°.
+// Fabriksbilerne ligger under 1,3 (Supraen 1,27) – undtagen Mustangen (≈ 2,0).
 // Antispin (kun High): kører bilen næsten lige, og spilleren hverken styrer eller trækker håndbremsen, holdes
 // baghjulenes spin nede, så kraften går i vejen. Ellers fandt en stærk bil (Mustangen) en løkke: gassen kom
 // tilbage efter gas-afbrydelsen, hjulene spandt op i 1. gear, bilen kastede sig sidelæns, og gassen blev taget
@@ -125,7 +128,8 @@ export function computeAssist(state, rawSteer, throttle, handbrake, level, maxSt
   const rearGripFactor = (timer > 0 ? 1 - a.initiation : 1) * (helping ? weak : 1);
 
   let cut = powerCut;
-  const cutDeg = weak < 1 ? help.powerCutDeg : a.powerCutDeg;
+  const strong = a.strongCar && powerRatio(car) >= a.strongCar.fromRatio;
+  const cutDeg = weak < 1 ? help.powerCutDeg : strong ? a.strongCar.powerCutDeg : a.powerCutDeg;
   if (cut) {
     if (throttle < LIFT_THROTTLE || slide < POWER_CUT_RELEASE_DEG) cut = false;
   } else if (slide > cutDeg && throttle > 0.5) {

@@ -6,6 +6,9 @@ import { DRIVABLE } from '../../src/cars/index.js';
 import { AE86_TRUENO } from '../../src/cars/ae86-trueno.js';
 import { SUPRA_A80 } from '../../src/cars/supra-a80.js';
 import { speedSteerFactor } from '../../src/input/input.js';
+import { CATALOG } from '../../src/cars/catalog.js';
+import { tunedPhysics, FULL_TUNE } from '../../src/cars/tuned-physics.js';
+import { stockTune } from '../../src/game/tuning.js';
 
 const P = CAR_CONCEPT.physics;
 const MAX = P.steering.maxAngleDeg * Math.PI / 180;
@@ -178,11 +181,32 @@ describe('help for cars too weak to hold a slide on their own', () => {
     expect(computeAssist(car({ driftAngle: 47 }), 0, 1, 0, 'high', MAX, 0, DT, SUPRA, false).powerCut).toBe(false);
     expect(computeAssist(car({ driftAngle: 43 }), 0, 1, 0, 'high', MAX, 0, DT, AE86, false).powerCut).toBe(false);
   });
+
+  // Del 3: en tunet bil med meget kraft finder ellers en ligevægt lige under 50° og drifter af sig selv på fuld gas.
+  it('high: cuts the power of a strong (tuned) car at 40°, a stock Supra still at 50°', () => {
+    const supra = CATALOG.find(c => c.id === 'supra-a80');
+    const strong = tunedPhysics(SUPRA, supra, FULL_TUNE(supra));
+    expect(powerRatio(strong)).toBeGreaterThan(1.3);
+    expect(powerRatio(SUPRA)).toBeLessThan(1.3);
+    expect(computeAssist(car({ driftAngle: 42 }), 0, 1, 0, 'high', MAX, 0, DT, strong, false).powerCut).toBe(true);
+    expect(computeAssist(car({ driftAngle: 42 }), 0, 1, 0, 'high', MAX, 0, DT, SUPRA, false).powerCut).toBe(false);
+    expect(computeAssist(car({ driftAngle: 38 }), 0, 1, 0, 'high', MAX, 0, DT, strong, false).powerCut).toBe(false);
+  });
 });
+
+/** En bil fra DRIVABLE med tuning: makeTune(catalog-post) → tune. */
+function tuned(id, makeTune) {
+  const entry = CATALOG.find(c => c.id === id);
+  return tunedPhysics(DRIVABLE[id].physics, entry, makeTune(entry));
+}
 
 describe.each([
   ['Concept Car', CAR_CONCEPT.physics],
   ...Object.values(DRIVABLE).map(c => [c.name, c.physics]),
+  // Del 3: fuldt tunet (mest kraft, mindst vægt, bedste dæk, styrekit på 65°) skal køre lige så godt.
+  ...Object.values(DRIVABLE).map(c => [`${c.name} (full tune)`, tuned(c.id, FULL_TUNE)]),
+  ['Nissan Skyline R34 converted to RWD', tuned('skyline-r34', e => ({ ...stockTune(e), drive: 'rwd' }))],
+  ['BMW M3 E30 converted to AWD', tuned('m3-e30', e => ({ ...stockTune(e), drive: 'awd' }))],
 ])('assist with the car: %s', (_, car) => {
   const controls = (o = {}) => ({
     throttle: 0, brake: 0, steerAngle: 0, handbrake: 0, clutch: 0, shiftUp: false, shiftDown: false,
@@ -204,7 +228,8 @@ describe.each([
       const angle = Math.abs(v.state.driftAngle);
       const raw = t < 0.6 ? 0.6 : 0, handbrake = entry ? 1 : 0;
       const throttle = gas === 'ease' && !entry ? (angle < 30 ? 1 : angle < 40 ? 0.6 : 0.2) : 1;
-      const a = computeAssist(v.state, raw, throttle, handbrake, level, MAX, timer, DT, car, cut, traction);
+      const lock = car.steering.maxAngleDeg * RAD;   // bilens egen styrevinkel (styrekittet giver op til 65°)
+      const a = computeAssist(v.state, raw, throttle, handbrake, level, lock, timer, DT, car, cut, traction);
       timer = a.initiationTimer;
       cut = a.powerCut;
       traction = a.traction;
@@ -235,7 +260,9 @@ describe.each([
   });
 
   it('high: easing off the throttle keeps the drift going for 30 s', () => {
-    const { longest } = handbrakeDrift('high', { seconds: 31, gas: 'ease' });
+    // 32 s: en bil med bedre dæk (del 3) kommer først sidelæns ~1 s senere på det samme korte håndbremse-tryk.
+    // Kravet er det samme: driften holder sammenhængende i over 29 s.
+    const { longest } = handbrakeDrift('high', { seconds: 32, gas: 'ease' });
     expect(longest).toBeGreaterThan(29);
   });
 
